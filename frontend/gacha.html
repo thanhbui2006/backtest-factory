@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategy Gacha</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rye&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --common: #9aa4b2; --uncommon: #3fd17a; --rare: #3b9bff; --epic: #b26bff; --legend: #ffc531; --cursed: #ff4d5e;
+    --panel: rgba(0,0,0,.45); --line: rgba(255,255,255,.12); --text: #f4f1ea; --muted: #b8b0a2;
+    --display: "Bungee", "Inter", sans-serif;
+  }
+  /* each mode has its own world */
+  body[data-mode="pack"] { --bg: radial-gradient(ellipse at 50% -10%, #3b1a6b 0%, #12062b 45%, #05030d 100%);
+    --accent: #c084fc; --accent2: #22d3ee; --cardbg: linear-gradient(160deg, #1d1236, #0d0820); --title: "HOLO PACK"; }
+  body[data-mode="gun"] { --bg: radial-gradient(ellipse at 50% 0%, #4a3220 0%, #23170e 50%, #0e0905 100%);
+    --accent: #d9a441; --accent2: #b5562f; --cardbg: linear-gradient(160deg, #2c2016, #160f09); --display: "Rye", serif; --muted: #c9b48f; }
+  body[data-mode="slot"] { --bg: radial-gradient(ellipse at 50% 0%, #8a0f1f 0%, #4a0610 45%, #1a0206 100%);
+    --accent: #ffcf3f; --accent2: #ff3b5c; --cardbg: linear-gradient(160deg, #3a0a12, #1a0408); }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); background-attachment: fixed; color: var(--text);
+         font: 14px/1.4 "Inter", -apple-system, sans-serif; overflow-x: hidden; transition: background .6s; }
+  body[data-mode="slot"]::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .18;
+    background: repeating-radial-gradient(circle at 0 0, transparent 0 9px, rgba(255,207,63,.25) 10px 11px); background-size: 22px 22px; }
+  body[data-mode="gun"]::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .25;
+    background: repeating-linear-gradient(92deg, rgba(0,0,0,.25) 0 2px, transparent 2px 7px); }
+  code { color: var(--accent); }
+
+  header { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 20px;
+           background: rgba(0,0,0,.55); backdrop-filter: blur(8px); border-bottom: 2px solid var(--accent); }
+  header a { color: var(--muted); text-decoration: none; }
+  .logo { font-family: var(--display); font-size: 20px; color: var(--accent); text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 60%, transparent); margin-right: 6px; }
+  .stat { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: var(--panel); }
+  .stat b { color: var(--text); }
+  #vault.bump { animation: bump .5s; }
+  .mode { display: inline-flex; border: 1px solid var(--accent); border-radius: 999px; overflow: hidden; }
+  .mode button { background: transparent; color: var(--muted); border: 0; padding: 5px 12px; cursor: pointer; font-weight: 600; }
+  .mode button.on { background: var(--accent); color: #140a02; }
+  .spacer { flex: 1; }
+  .datas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .datas label { color: var(--muted); font-size: 12px; }
+  select { background: rgba(0,0,0,.5); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; max-width: 170px; }
+
+  main { max-width: 1320px; margin: 0 auto; padding: 22px 20px 60px; }
+  #stage { display: flex; flex-direction: column; align-items: center; gap: 16px; margin: 10px 0 26px; }
+  .hint { color: var(--muted); text-align: center; max-width: 900px; font-size: 13px; }
+  .big { font-family: var(--display); font-size: 18px; padding: 13px 34px; border-radius: 999px; border: 0; cursor: pointer; color: #140a02;
+         background: linear-gradient(90deg, var(--accent), var(--accent2)); box-shadow: 0 6px 0 rgba(0,0,0,.45), 0 0 26px color-mix(in srgb, var(--accent) 50%, transparent);
+         animation: pulseBtn 1.3s infinite; transition: transform .1s; }
+  .big:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.45); }
+  .big:disabled { opacity: .5; animation: none; cursor: default; }
+
+  /* ---------- pack */
+  #pack { width: 180px; height: 252px; border-radius: 16px; cursor: pointer; position: relative; border: 0; overflow: hidden;
+          background: conic-gradient(from 210deg, #c084fc, #22d3ee, #f0abfc, #a3e635, #c084fc); color: #fff;
+          font-family: var(--display); font-size: 26px; text-shadow: 0 2px 8px rgba(0,0,0,.6);
+          box-shadow: 0 0 50px rgba(192,132,252,.55), inset 0 0 0 6px rgba(255,255,255,.25); animation: float 3s ease-in-out infinite; }
+  #pack::after { content: ""; position: absolute; inset: -50%; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.6) 50%, transparent 60%); animation: sweep 2.4s infinite; }
+  #pack small { display: block; font: 600 12px "Inter"; letter-spacing: 1px; margin-top: 8px; }
+  #pack.shake { animation: shake .7s; } #pack.burst { animation: burst .45s forwards; pointer-events: none; }
+
+  /* ---------- revolver */
+  #gun, #slot { display: none; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
+  .revolver { position: relative; width: 270px; height: 270px; margin-top: 26px; }
+  .barrel { position: absolute; left: 50%; top: -38px; width: 38px; height: 50px; transform: translateX(-50%); border-radius: 6px 6px 2px 2px; z-index: 2;
+            background: linear-gradient(90deg, #5a4630, #e0c08a 50%, #5a4630); box-shadow: 0 0 12px rgba(0,0,0,.7); }
+  .cyl { position: absolute; inset: 0; border-radius: 50%; border: 8px solid #a8803f;
+         background: radial-gradient(circle, #d9b36a 0 12%, #6b5434 13% 18%, #3b2c1c 19% 62%, #241a10 63%);
+         box-shadow: 0 0 50px rgba(0,0,0,.8), inset 0 0 30px rgba(0,0,0,.7), 0 0 0 3px #3b2c1c; transition: transform 1.8s cubic-bezier(.15,.9,.25,1); }
+  .ch { position: absolute; width: 66px; height: 66px; left: calc(50% - 33px); top: calc(50% - 33px); border-radius: 50%;
+        background: radial-gradient(circle, #0b0805 0 40%, #5a4630 42% 100%); border: 3px solid #c9a35a; display: grid; place-items: center; transition: background .4s, box-shadow .4s; }
+  .ch.loaded::after { content: ""; width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff1c4, #c48d2c); box-shadow: 0 0 6px #000; }
+  .ch.fired { background: var(--c); box-shadow: 0 0 24px var(--c); } .ch.fired::after { content: none; }
+  body.recoil main { animation: recoil .35s; }
+
+  /* ---------- slot machine */
+  .machine { width: min(100%, 1060px); padding: 18px 18px 16px; border-radius: 26px; position: relative;
+             background: linear-gradient(180deg, #c8102e, #7a0a1c 60%, #4a0610); border: 6px solid #ffcf3f;
+             box-shadow: 0 0 0 4px #7a5200, 0 0 60px rgba(255,207,63,.35), inset 0 0 40px rgba(0,0,0,.55); }
+  .bulbs { position: absolute; inset: 6px; border-radius: 20px; pointer-events: none;
+           background: radial-gradient(circle, #fff6c2 0 3px, transparent 4px) 0 0 / 24px 24px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+           -webkit-mask-composite: xor; mask-composite: exclude; padding: 6px; animation: bulbs .5s steps(2) infinite; }
+  .marquee { text-align: center; font-family: var(--display); font-size: 26px; color: #ffcf3f; letter-spacing: 4px; margin: 6px 0 12px;
+             text-shadow: 0 0 10px #ff9f1c, 0 3px 0 #7a5200; }
+  .slotgrid { display: grid; grid-template-columns: 74px repeat(6, minmax(0, 1fr)); gap: 6px; }
+  .rowlabel { display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 13px; color: #ffcf3f;
+              background: rgba(0,0,0,.35); border-radius: 8px; text-align: center; padding: 2px; }
+  .colhead { min-height: 34px; font-size: 11px; font-weight: 800; text-align: center; color: #fff4d6; display: flex; align-items: flex-end; justify-content: center; line-height: 1.15; overflow: hidden; }
+  .reel { height: 74px; overflow: hidden; border-radius: 10px; position: relative; border: 3px solid #2a0308;
+          background: linear-gradient(180deg, #d9d2c3, #fffaf0 30%, #fffaf0 70%, #d9d2c3);
+          box-shadow: inset 0 10px 12px -8px rgba(0,0,0,.7), inset 0 -10px 12px -8px rgba(0,0,0,.7); transition: border-color .3s, box-shadow .3s; }
+  .reel.hit { border-color: var(--c); box-shadow: 0 0 16px var(--c), inset 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); }
+  .strip.spin { animation: reelspin .16s linear infinite; filter: blur(1.5px); }
+  .strip.stop { transition: transform .7s cubic-bezier(.25,1.5,.45,1); }
+  .sym { height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 24px; line-height: 1; }
+  .sym small { font: 800 11px/1.2 "Inter"; color: #3a0a12; margin-top: 3px; text-align: center; }
+  #lever { font-size: 20px; }
+
+  /* ---------- cards */
+  #grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; perspective: 1400px; }
+  @media (max-width: 900px) { #grid { grid-template-columns: 1fr; } }
+  .card { height: 368px; position: relative; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.2,.8,.2,1); animation: deal .55s backwards cubic-bezier(.2,.9,.3,1.2); }
+  .card.flipped { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; border-radius: 16px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
+  .back { display: grid; place-items: center; border: 3px solid var(--accent); font-family: var(--display); font-size: 48px; color: var(--accent);
+          background: repeating-linear-gradient(45deg, rgba(0,0,0,.5) 0 10px, rgba(255,255,255,.04) 10px 20px), var(--cardbg); box-shadow: inset 0 0 0 6px rgba(0,0,0,.4); }
+  .back.loading, .card.retest .back { animation: pulse 1s infinite; }
+  .front { transform: rotateY(180deg); background: var(--cardbg); border: 3px solid var(--c); padding: 12px; display: flex; flex-direction: column; gap: 7px;
+           box-shadow: 0 0 24px color-mix(in srgb, var(--c) 50%, transparent), inset 0 0 0 5px rgba(0,0,0,.35), inset 0 0 34px color-mix(in srgb, var(--c) 14%, transparent); }
+  .front .pip { position: absolute; top: 10px; right: 12px; font-size: 22px; }
+  .tier { align-self: flex-start; font-family: var(--display); font-size: 11px; letter-spacing: 1px; padding: 2px 8px; border-radius: 4px; background: var(--c); color: #0d0703; }
+  .name { font-family: var(--display); font-size: 15px; line-height: 1.2; padding-right: 26px; }
+  .id { color: var(--muted); font-size: 11px; word-break: break-all; }
+  .note { color: var(--muted); font-size: 12px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  table.res { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: auto; }
+  table.res td { padding: 2px 3px; border-top: 1px solid var(--line); white-space: nowrap; }
+  table.res td:first-child { font-weight: 800; border-left: 4px solid var(--c); padding-left: 6px; }
+  table.res td.n { text-align: right; }
+  table.res th { text-align: right; color: var(--muted); font-weight: 600; font-size: 10px; } table.res th:first-child { text-align: left; }
+  .pos { color: var(--uncommon); } .neg { color: var(--cursed); }
+  .actions { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 5px; }
+  .actions button { border: 0; border-radius: 8px; padding: 7px 0; font-weight: 800; cursor: pointer; color: #0d0703; }
+  .keep { background: var(--uncommon); } .discard { background: var(--cursed); }
+  .ghost { background: rgba(255,255,255,.12) !important; color: var(--text) !important; padding: 7px 9px !important; }
+  .actions button:hover { filter: brightness(1.15); }
+  .t-legend .front::before { content: ""; position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.35) 50%, transparent 60%); animation: sweep 2.2s infinite; pointer-events: none; }
+  .card.t-legend.flipped { animation: glow 1.6s infinite alternate; }
+  .card.kept { animation: toVault .7s forwards ease-in; } .card.trashed { animation: burn .8s forwards ease-in; } .card.done { visibility: hidden; }
+
+  #again { display: none; margin: 30px auto 0; }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 30; } #flash.on { animation: flash .5s; }
+  #bang { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(0); font-family: var(--display); font-size: 88px; letter-spacing: 3px; white-space: nowrap;
+          color: #fff; text-shadow: 0 0 30px var(--c, #ffc531), 0 0 60px var(--c, #ffc531), 0 5px 0 rgba(0,0,0,.6); pointer-events: none; z-index: 35; }
+  #bang.on { animation: bang .8s ease-out; }
+  dialog { background: #111; color: var(--text); border: 1px solid var(--line); border-radius: 10px; width: min(900px, 92vw); padding: 0; }
+  dialog pre { margin: 0; padding: 14px; max-height: 70vh; overflow: auto; font-size: 12px; }
+  dialog .bar { display: flex; gap: 8px; justify-content: flex-end; padding: 10px; border-top: 1px solid var(--line); }
+  dialog button { background: #333; color: var(--text); border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  .confetti { position: fixed; width: 8px; height: 12px; pointer-events: none; z-index: 40; animation: fall 1.4s forwards ease-out; }
+
+  @keyframes float { 50% { transform: translateY(-8px) rotate(-1deg); } }
+  @keyframes sweep { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
+  @keyframes shake { 0%,100% { transform: none; } 15% { transform: rotate(-6deg) scale(1.03); } 30% { transform: rotate(6deg) scale(1.06); }
+                     45% { transform: rotate(-8deg) scale(1.09); } 60% { transform: rotate(8deg) scale(1.12); } 80% { transform: rotate(-4deg) scale(1.15); } }
+  @keyframes burst { to { transform: scale(2.2); opacity: 0; filter: blur(8px) brightness(3); } }
+  @keyframes flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+  @keyframes deal { from { transform: translateY(-260px) scale(.3) rotate(-25deg); opacity: 0; } }
+  @keyframes pulse { 50% { box-shadow: 0 0 26px var(--accent); filter: brightness(1.3); } }
+  @keyframes glow { from { box-shadow: 0 0 0 rgba(255,197,49,0); } to { box-shadow: 0 0 50px rgba(255,197,49,.8); } }
+  @keyframes toVault { 30% { transform: rotateY(180deg) scale(1.08); } to { transform: rotateY(180deg) translateY(-120vh) scale(.2); opacity: .3; } }
+  @keyframes burn { 40% { filter: sepia(1) saturate(4) hue-rotate(-25deg) brightness(1.4); transform: rotateY(180deg) rotate(3deg); }
+                    100% { filter: blur(6px) brightness(.2); transform: rotateY(180deg) scale(.6) rotate(-12deg) translateY(60px); opacity: 0; } }
+  @keyframes bump { 50% { transform: scale(1.25); border-color: var(--uncommon); } }
+  @keyframes pulseBtn { 50% { box-shadow: 0 6px 0 rgba(0,0,0,.45), 0 0 40px color-mix(in srgb, var(--accent) 80%, transparent); } }
+  @keyframes fall { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+  @keyframes recoil { 20% { transform: translate(-6px, 4px) rotate(-.6deg); } 45% { transform: translate(5px, -3px); } 70% { transform: translate(-2px, 1px); } }
+  @keyframes bang { 0% { transform: translate(-50%, -50%) scale(.2) rotate(-8deg); opacity: 1; } 35% { transform: translate(-50%, -50%) scale(1.15) rotate(3deg); }
+                    100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; } }
+  @keyframes reelspin { from { transform: translateY(0); } to { transform: translateY(-296px); } }
+  @keyframes bulbs { 50% { filter: brightness(.35); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  /* =========================================================================================
+     Lab-report frame (same system as the main app). The game objects - pack, revolver, slot machine,
+     JACKPOT banner - keep their own casino worlds; everything around them (header, controls, cards,
+     numbers, buttons) is the quiet instrument frame: Plex type, hairlines, no glow.
+     ========================================================================================= */
+  :root { --font: "IBM Plex Sans", -apple-system, sans-serif; --cond: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
+          --mono: "IBM Plex Mono", ui-monospace, monospace; --text: #ecebe7; --muted: #a7a59f; --line: rgba(255,255,255,.10);
+          --panel: #18181a; }
+  body[data-mode="pack"] { --bg: #121016; --cardbg: #19171d; }
+  body[data-mode="gun"]  { --bg: #13110e; --cardbg: #1a1714; }
+  body[data-mode="slot"] { --bg: #150f10; --cardbg: #1c1516; }
+  body { font: 14px/1.45 var(--font); background: var(--bg); }
+  body[data-mode="slot"]::before, body[data-mode="gun"]::before { opacity: .06; }
+
+  header { background: var(--bg); backdrop-filter: none; border-bottom: 1px solid var(--line); padding: 10px 20px; }
+  header a { color: var(--muted); font-size: 13px; }
+  header a:hover { color: var(--text); }
+  .logo { font: 600 16px var(--cond); color: var(--text); text-shadow: none; letter-spacing: 0; }
+  .logo::first-letter { color: var(--accent); }
+  .stat { border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; padding: 0 0 0 10px; font-size: 12.5px; }
+  .stat b { font: 500 13px var(--mono); }
+  .mode { border: 1px solid var(--line); border-radius: 4px; }
+  .mode button { font: 500 12.5px var(--font); padding: 5px 12px; }
+  .mode button.on { background: var(--text); color: var(--bg); }
+  .datas label { font-size: 12px; }
+  select { background: var(--panel); border: 1px solid rgba(255,255,255,.16); border-radius: 4px; font: 12.5px var(--font); padding: 5px 6px; }
+  select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  code { color: var(--text); font-family: var(--mono); }
+  .hint { font-size: 12.5px; }
+
+  .big { font: 600 15px var(--cond); letter-spacing: .04em; text-transform: uppercase; border-radius: 4px; padding: 12px 30px;
+         background: var(--accent); box-shadow: none; animation: none; }
+  .big:hover:not(:disabled) { filter: brightness(1.08); }
+  .big:active { transform: translateY(1px); box-shadow: none; }
+
+  /* cards: a datasheet with a coloured rarity rule on top */
+  .back { border: 1px solid var(--line); border-radius: 8px; box-shadow: none; font-family: var(--display); font-size: 40px;
+          background: repeating-linear-gradient(45deg, rgba(255,255,255,.025) 0 8px, transparent 8px 16px), var(--cardbg); }
+  .face { border-radius: 8px; }
+  .front { border: 1px solid var(--line); border-top: 4px solid var(--c); box-shadow: none; padding: 12px 14px; gap: 6px; }
+  .card.t-legend.flipped { animation: none; }
+  .t-legend .front::before { opacity: .5; }
+  .tier { font: 600 11px var(--cond); letter-spacing: .06em; border-radius: 3px; padding: 2px 7px; }
+  .name { font: 600 16px/1.2 var(--cond); }
+  .id { font: 11px var(--mono); }
+  .note { font-size: 12px; }
+  table.res { font: 12.5px var(--mono); }
+  table.res th { font: 500 11px var(--font); color: var(--muted); padding-bottom: 3px; border-bottom: 1px solid rgba(255,255,255,.2); }
+  table.res td { border-top: 1px solid var(--line); padding: 3px; }
+  table.res td:first-child { font: 600 12px var(--font); border-left: 3px solid var(--c); }
+  .actions button { border-radius: 4px; font: 600 13px var(--font); padding: 7px 0; }
+  .keep { background: var(--uncommon); } .discard { background: transparent; color: var(--cursed) !important; border: 1px solid var(--cursed) !important; }
+  .ghost { background: transparent !important; border: 1px solid rgba(255,255,255,.18) !important; }
+  dialog { background: var(--panel); border-radius: 6px; }
+  dialog pre { font: 12px/1.5 var(--mono); }
+
+  /* v5 Darkroom frame: walnut void, cream ink, dashed rules, pill controls, mono caps labels. Game objects keep their worlds. */
+  :root { --font: "Inter", system-ui, sans-serif; --cond: "Inter", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
+          --text: #ffedd7; --muted: #a8977f; --line: #40372e; --panel: #1a120b; --ease: cubic-bezier(.19,1,.22,1); }
+  body[data-mode="pack"], body[data-mode="gun"], body[data-mode="slot"] { --bg: #100904; --cardbg: #1a120b; }
+  body { background-color: var(--bg); color: var(--text);
+    background-image: linear-gradient(rgba(255,237,215,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,237,215,.035) 1px, transparent 1px);
+    background-size: 96px 96px; }
+  header { border-bottom: 1px dashed var(--line); }
+  .logo { font: 500 13px var(--font); text-transform: uppercase; letter-spacing: .02em; }
+  .stat { border-left: 1px dashed var(--line); font: 500 10.5px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .stat b { color: var(--text); }
+  .mode { border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+  .mode button { border-radius: 999px; text-transform: uppercase; font: 500 11px var(--font); letter-spacing: .04em; transition: background-color .6s var(--ease), color .6s var(--ease); }
+  select { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--text); }
+  .big { border-radius: 999px; background: var(--text); color: var(--bg); font: 500 12px var(--font); letter-spacing: .06em;
+    transition: transform .6s var(--ease), background-color .6s var(--ease); }
+  .big:hover:not(:disabled) { filter: none; transform: translateY(-1px); }
+  .front { border: 1px dashed var(--line); border-top: 2px solid var(--c); background: var(--panel); }
+  .hint { color: var(--muted); }
+  @media (prefers-reduced-motion: no-preference) { .card { animation: g5in 1s var(--ease) both; } @keyframes g5in { from { opacity: 0; transform: translateY(12px); } } }
+</style>
+</head>
+<body data-mode="pack">
+<header>
+  <a href="/">← App</a>
+  <span class="logo" id="logo">HOLO PACK</span>
+  <span class="stat">Còn <b id="left">–</b></span>
+  <span class="stat" id="vault">Giữ <b id="kept">–</b></span>
+  <span class="stat">Rác <b id="trashed">–</b></span>
+  <span class="mode"><button id="m-pack" class="on">🎴 Gói bài</button><button id="m-gun">🔫 Cò quay</button><button id="m-slot">🎰 Slot</button></span>
+  <span class="spacer"></span>
+  <span class="datas" title="Mỗi strategy chạy trên 4 data này, cùng khung và khoảng ngày">
+    <select id="d0"></select><select id="d1"></select><select id="d2"></select><select id="d3"></select>
+    <select id="tf"><option>5m</option><option selected>15m</option><option>1h</option></select>
+    <select id="span"><option value="365">1 năm</option><option value="730" selected>2 năm</option><option value="1825">5 năm</option></select>
+  </span>
+</header>
+<main>
+  <div id="stage">
+    <button id="pack">GACHA<small>Bấm để mở 6 strategy</small></button>
+    <div id="gun">
+      <div class="revolver"><div class="barrel"></div><div class="cyl" id="cyl"></div></div>
+      <button id="trigger" class="big">Nạp đạn</button>
+    </div>
+    <div id="slot">
+      <div class="machine"><div class="bulbs"></div><div class="marquee">★ STRATEGY SLOTS ★</div><div class="slotgrid" id="slotgrid"></div></div>
+      <button id="lever" class="big">KÉO CẦN</button>
+    </div>
+    <div class="hint">Mỗi strategy chạy trên 4 data (cùng khung, cùng khoảng ngày) với tài khoản $50k, 1 hợp đồng mỗi lệnh, phí $2.5/hợp đồng/chiều, trượt 1 tick.
+      Độ hiếm của thẻ = mức mà ít nhất 2/4 data đạt (PF, cần lãi ròng và ≥ 10 lệnh): 👑 Legendary ≥ 2 · 💎 Epic ≥ 1.5 · 🔔 Rare ≥ 1.2 · 🍀 Uncommon ≥ 1 · 🍒 Common · 💀 Cursed (lỗi/0 lệnh).
+      Đổi data, khung hay khoảng thì thẻ đang mở tự test lại. Giữ → <code>code to test/kept/</code>, Bỏ → <code>code to test/_trash/</code>.</div>
+  </div>
+  <div id="grid"></div>
+  <div style="text-align:center"><button id="again" class="big">Lượt tiếp</button></div>
+</main>
+<div id="flash"></div>
+<div id="bang">ĐOÀNG!</div>
+<dialog id="dlg"><pre id="code"></pre><div class="bar"><button id="copy">Copy code</button><button onclick="dlg.close()">Đóng</button></div></dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// [min PF, class, label, colour var, emoji, rank]
+const TIERS = [
+  [2.0, "t-legend", "LEGENDARY", "--legend", "👑", 5], [1.5, "t-epic", "EPIC", "--epic", "💎", 4], [1.2, "t-rare", "RARE", "--rare", "🔔", 3],
+  [1.0, "t-unc", "UNCOMMON", "--uncommon", "🍀", 2], [-Infinity, "t-common", "COMMON", "--common", "🍒", 1],
+];
+const CURSED = [0, "t-cursed", "CURSED", "--cursed", "💀", 0];
+const EMOJI = TIERS.map((t) => t[4]).concat(CURSED[4]);
+const DEFAULT_DATA = [/^NQ_1m_Continuous/, /^ES_1m_Continuous/, /^GC_1m_Continuous/, /^BTC_1m_Continuous/];
+const MODES = { pack: "HOLO PACK", gun: "RUSSIAN ROULETTE", slot: "VEGAS SLOTS" };
+let instruments = [], mode = "pack", hand = [], run = 0, shot = 0, busy = false, files = [];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const money = (v) => (v == null ? "–" : (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 0 }));
+const num = (v, d = 2) => (v == null ? "–" : Number(v).toFixed(d));
+const DS = () => [0, 1, 2, 3].map((k) => $("d" + k).value);
+const sym = (f) => (f.split("/").pop().match(/^[A-Z]+/) || ["?"])[0];
+
+function counts(d) { $("left").textContent = d.left; $("kept").textContent = d.kept; $("trashed").textContent = d.trashed; }
+
+async function init() {
+  const [fl, inst] = await Promise.all([fetch("/api/data/files").then((r) => r.json()), fetch("/api/instruments").then((r) => r.json())]);
+  instruments = inst.instruments || inst;
+  files = fl.files.filter((f) => f.instrument && f.instrument !== "VIX");
+  const opts = files.map((f) => `<option value="${esc(f.filename)}">${esc(f.instrument)} · ${esc(f.filename.split("/").pop().replace(/\.csv$/, ""))}</option>`).join("");
+  [0, 1, 2, 3].forEach((k) => {
+    $("d" + k).innerHTML = opts;
+    const hit = files.find((f) => DEFAULT_DATA[k].test(f.filename.split("/").pop())) || files[k % files.length];
+    if (hit) $("d" + k).value = hit.filename;
+  });
+  counts(await fetch("/api/gacha/stats").then((r) => r.json()));
+  buildSlot();
+}
+
+// One dataset result -> tier
+function cellTier(r) {
+  if (!r || r.err || !r.m || !r.m.total_trades) return CURSED;
+  // PF counts closed trades only: a losing open position can hide behind a high PF, so a net loss is Common at best
+  if (r.m.total_trades < 10 || !(r.m.net_profit > 0)) return TIERS[TIERS.length - 1];
+  return TIERS.find((t) => (r.m.profit_factor ?? 0) >= t[0]);
+}
+// Card tier: the level reached on at least 2 of the 4 datasets (rewards strategies that work on more than one market)
+function cardTier(res) {
+  const t = res.map(cellTier).sort((a, b) => b[5] - a[5]);
+  return t[Math.min(1, t.length - 1)];
+}
+
+function period() {
+  const end = new Date(), start = new Date(end - $("span").value * 864e5);
+  return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
+}
+
+async function backtest(code, file) {
+  const inst = instruments.find((i) => i.symbol === sym(file)) || {}, p = period();
+  const body = { filename: file, strategy_code: code, timeframe: $("tf").value, direction: "long_short", start_date: p.start, end_date: p.end,
+                 point_value: inst.point_value || 1, tick_size: inst.tick_size || 0.01,
+                 // quick test account: $50k, one contract per entry, futures-style costs
+                 initial_capital: 50000, order_size_type: "fixed", order_size: 1, whole_contracts: true, pyramiding: 1,
+                 commission_type: "cash_per_contract", commission_value: 2.5, slippage_type: "ticks", slippage_value: 1 };
+  const res = await fetch("/api/backtest/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await res.json();
+  if (!res.ok) throw new Error(j.detail || "Backtest lỗi");
+  return j.metrics;
+}
+
+// Test every (slot, dataset) pair four at a time; a slot is ready when its 4 results are in.
+// Results from an older setting (run id changed) are dropped.
+async function testAll(idx) {
+  const id = run, ds = DS();
+  const jobs = idx.flatMap((i) => ds.map((f, k) => [i, k, f]));
+  idx.forEach((i) => (hand[i].cells = [null, null, null, null]));
+  const worker = async () => { while (jobs.length) { const [i, k, f] = jobs.shift(), h = hand[i];
+    let r; try { r = { m: await backtest(h.card.code, f) }; } catch (e) { r = { err: e.message }; }
+    if (id !== run) return;
+    h.cells[k] = r;
+    if (h.cells.every(Boolean)) { h.res = h.cells; h.files = ds; if (h.shown) render(i, true); if (h.slotShown && mode === "slot") landColumn(i); } } };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+}
+
+function cardEl(i) {
+  const el = document.createElement("div");
+  el.className = "card";
+  el.style.animationDelay = mode === "pack" ? `${i * 0.12}s` : "0s";
+  el.innerHTML = `<div class="face back loading">?</div>`;
+  $("grid").appendChild(el);
+  return el;
+}
+
+function render(i, flipNow) {
+  const h = hand[i], card = h.card, t = cardTier(h.res);
+  const rows = h.res.map((r, k) => { const c = cellTier(r);
+    return r.err ? `<tr style="--c: var(${c[3]})"><td>${esc(sym(h.files[k]))}</td><td colspan="5" class="neg" title="${esc(r.err)}">lỗi</td></tr>`
+      : `<tr style="--c: var(${c[3]})"><td>${c[4]} ${esc(sym(h.files[k]))}</td><td class="n">${num(r.m.profit_factor)}</td>
+         <td class="n">${num(r.m.win_rate_pct, 0)}%</td><td class="n neg">${num(r.m.max_drawdown_pct, 0)}%</td><td class="n ${r.m.net_profit >= 0 ? "pos" : "neg"}">${money(r.m.net_profit)}</td><td class="n">${r.m.total_trades}</td></tr>`; }).join("");
+  h.el.className = "card " + t[1] + (h.el.classList.contains("flipped") ? " flipped" : "");
+  h.el.style.animation = "none";
+  h.el.innerHTML = `
+    <div class="face back">?</div>
+    <div class="face front" style="--c: var(${t[3]})">
+      <span class="pip">${t[4]}</span><span class="tier">${t[2]}</span>
+      <div class="name">${esc(card.name)}</div>
+      <div class="id">${esc(card.file)}</div>
+      <div class="note" title="${esc(card.note)}">${esc(card.note)}</div>
+      <table class="res"><tr><th>Data</th><th>PF</th><th>Win</th><th>DD</th><th>Net</th><th>Lệnh</th></tr>${rows}</table>
+      <div class="actions"><button class="keep">Giữ</button><button class="discard">Bỏ</button>
+        <button class="ghost open" title="Mở trong app (data tốt nhất) để test kỹ">↗</button><button class="ghost code" title="Xem code">{ }</button></div>
+    </div>`;
+  h.el.querySelector(".keep").onclick = () => decide(i, "keep");
+  h.el.querySelector(".discard").onclick = () => decide(i, "discard");
+  h.el.querySelector(".code").onclick = () => { $("code").textContent = card.code; $("dlg").showModal(); };
+  h.el.querySelector(".open").onclick = () => openInApp(i);
+  if (h.ch) { h.ch.style.setProperty("--c", `var(${t[3]})`); h.ch.title = `${card.name} · ${t[2]}`; }
+  if (flipNow) requestAnimationFrame(() => h.el.classList.add("flipped"));
+  return t;
+}
+
+// Hand the strategy to the main app on the dataset where it did best, same timeframe and range
+function openInApp(i) {
+  const h = hand[i];
+  const best = h.res.map((r, k) => [r.m ? (r.m.net_profit ?? -Infinity) : -Infinity, k]).sort((a, b) => b[0] - a[0])[0][1];
+  const p = period();
+  try { localStorage.setItem("gacha.open", JSON.stringify({ code: h.card.code, file: h.files[best], tf: $("tf").value, start: p.start, end: p.end })); } catch (e) {}
+  window.open("/", "_blank");
+}
+
+async function decide(i, action) {
+  const h = hand[i];
+  h.el.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  try {
+    const r = await fetch("/api/gacha/decide", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ file: h.card.file, action }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail);
+    counts(j);
+  } catch (e) { alert(e.message); h.el.querySelectorAll("button").forEach((b) => (b.disabled = false)); return; }
+  h.decided = true;
+  h.el.classList.add(action === "keep" ? "kept" : "trashed");
+  if (action === "keep") { $("vault").classList.remove("bump"); void $("vault").offsetWidth; $("vault").classList.add("bump"); }
+  setTimeout(() => h.el.classList.add("done"), 800);
+  if (hand.every((x) => x.decided)) $("again").style.display = "inline-block";
+}
+
+async function pull() {
+  run++;
+  const data = await fetch("/api/gacha/pull?n=6").then((r) => r.json());
+  counts(data);
+  $("grid").innerHTML = "";
+  hand = data.cards.map((card) => ({ card, res: null, shown: false, decided: false }));
+  return hand.length;
+}
+const waitRes = async (i) => { while (!hand[i].res) await sleep(120); };
+
+function banner(text, colourVar) {
+  $("bang").style.setProperty("--c", `var(${colourVar})`); $("bang").textContent = text;
+  $("bang").classList.remove("on"); void $("bang").offsetWidth; $("bang").classList.add("on");
+}
+function flash() { $("flash").classList.add("on"); setTimeout(() => $("flash").classList.remove("on"), 500); }
+function confetti(el) {
+  const b = el.getBoundingClientRect(), cols = ["#ffc531", "#b26bff", "#3b9bff", "#3fd17a", "#fff"];
+  for (let i = 0; i < 70; i++) {
+    const c = document.createElement("div");
+    c.className = "confetti";
+    c.style.left = b.left + b.width / 2 + "px"; c.style.top = b.top + b.height / 3 + "px";
+    c.style.background = cols[i % cols.length];
+    c.style.setProperty("--dx", (Math.random() - .5) * 600 + "px");
+    c.style.setProperty("--dy", (Math.random() * 400 - 120) + "px");
+    c.style.setProperty("--r", Math.random() * 720 + "deg");
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 1500);
+  }
+}
+function reveal(i) {
+  hand[i].shown = true;
+  const t = render(i, false);
+  setTimeout(() => hand[i].el.classList.add("flipped"), 300);
+  if (t[1] === "t-legend") setTimeout(() => confetti(hand[i].el), 650);
+  return t;
+}
+
+// ------------------------------------------------------------------ pack
+async function openPack() {
+  if (busy) return; busy = true;
+  $("pack").disabled = true; $("again").style.display = "none";
+  $("pack").classList.add("shake");
+  const got = pull();
+  await sleep(700);
+  $("pack").classList.replace("shake", "burst"); flash();
+  if (await got) {
+    hand.forEach((h, i) => (h.el = cardEl(i)));
+    const tests = testAll(hand.map((_, i) => i));
+    for (let i = 0; i < hand.length; i++) { await waitRes(i); reveal(i); await sleep(420); }
+    await tests;
+  }
+  $("pack").classList.remove("burst"); $("pack").disabled = false; busy = false;
+}
+
+// ------------------------------------------------------------------ revolver
+let angle = 0;
+function drawCylinder() {
+  $("cyl").innerHTML = hand.map((h, i) => { const a = i * Math.PI / 3;
+    return `<div class="ch loaded" style="transform: translate(${Math.sin(a) * 84}px, ${-Math.cos(a) * 84}px)"></div>`; }).join("");
+  hand.forEach((h, i) => (h.ch = $("cyl").children[i]));
+}
+async function trigger() {
+  if (busy) return; busy = true;
+  const btn = $("trigger");
+  btn.disabled = true;
+  if (shot >= hand.length) {  // reload: new six, spin the cylinder
+    $("again").style.display = "none"; btn.textContent = "Đang nạp…";
+    if (!(await pull())) { busy = false; btn.disabled = false; return; }
+    shot = 0; drawCylinder();
+    testAll(hand.map((_, i) => i));
+    angle += 360 * 4 + Math.floor(Math.random() * 6) * 60;
+    $("cyl").style.transform = `rotate(${angle}deg)`;
+    await sleep(1900);
+    angle = Math.round(angle / 360) * 360;  // land with chamber 0 under the barrel
+    $("cyl").style.transition = "transform .35s"; $("cyl").style.transform = `rotate(${angle}deg)`;
+    await sleep(380); $("cyl").style.transition = "";
+  } else {
+    const i = shot++;
+    btn.textContent = "…";
+    await waitRes(i);
+    const t = cardTier(hand[i].res);
+    banner(t[1] === "t-legend" ? "JACKPOT!" : t[1] === "t-cursed" ? "TẠCH!" : "ĐOÀNG!", t[3]);
+    flash();
+    document.body.classList.remove("recoil"); void document.body.offsetWidth; document.body.classList.add("recoil");
+    hand[i].ch.classList.replace("loaded", "fired");
+    hand[i].el = cardEl(i);
+    reveal(i);
+    await sleep(850);
+    if (shot < hand.length) { angle -= 60; $("cyl").style.transform = `rotate(${angle}deg)`; await sleep(400); }
+  }
+  btn.textContent = shot >= hand.length ? "Nạp đạn" : `Bóp cò · ${hand.length - shot} viên`;
+  btn.disabled = false; busy = false;
+}
+
+// ------------------------------------------------------------------ slot machine: 6 strategies x 4 datasets
+const symHtml = (e, label) => `<div class="sym">${e}${label != null ? `<small>${label}</small>` : ""}</div>`;
+const cellLabel = (res) => (res.m ? `PF ${num(res.m.profit_factor)} · W ${num(res.m.win_rate_pct, 0)}%<br>DD ${num(res.m.max_drawdown_pct, 0)}%` : "lỗi");
+const rnd = () => EMOJI[Math.floor(Math.random() * EMOJI.length)];
+function spinCell(reel) {
+  const loop = [rnd(), rnd(), rnd(), rnd()];
+  reel.classList.remove("hit");
+  reel.innerHTML = `<div class="strip spin">${[...loop, ...loop].map((e) => symHtml(e)).join("")}</div>`;
+}
+async function landColumn(c) {
+  $("ch" + c).textContent = hand[c].card.name;
+  for (let r = 0; r < 4; r++) {
+    const reel = $(`r${r}_${c}`), strip = reel.firstChild, res = hand[c].res[r], t = cellTier(res);
+    const pre = [rnd(), rnd(), rnd(), rnd(), rnd()];
+    strip.className = "strip";
+    strip.innerHTML = pre.map((e) => symHtml(e)).join("") + symHtml(t[4], cellLabel(res));
+    strip.style.transform = "translateY(0)"; void strip.offsetWidth;
+    strip.className = "strip stop"; strip.style.transform = `translateY(-${pre.length * 74}px)`;
+    setTimeout(() => { reel.style.setProperty("--c", `var(${t[3]})`); reel.classList.add("hit"); }, 700);
+    await sleep(120);
+  }
+  hand[c].slotShown = true;
+}
+function rowLabels() { document.querySelectorAll("#slotgrid .rowlabel").forEach((el, r) => (el.textContent = sym(DS()[r]))); }
+function buildSlot() {
+  const ds = DS();
+  let html = `<div></div>` + Array.from({ length: 6 }, (_, c) => `<div class="colhead" id="ch${c}">?</div>`).join("");
+  for (let r = 0; r < 4; r++) {
+    html += `<div class="rowlabel">${esc(sym(ds[r]))}</div>`;
+    for (let c = 0; c < 6; c++) html += `<div class="reel" id="r${r}_${c}"><div class="strip">${symHtml("🎰")}</div></div>`;
+  }
+  $("slotgrid").innerHTML = html;
+}
+async function pullLever() {
+  if (busy) return; busy = true;
+  $("lever").disabled = true; $("again").style.display = "none";
+  buildSlot();
+  if (!(await pull())) { busy = false; $("lever").disabled = false; return; }
+  const tests = testAll(hand.map((_, i) => i));
+  document.querySelectorAll("#slotgrid .reel").forEach(spinCell);
+  await sleep(900);
+  let big = 0;
+  for (let c = 0; c < hand.length; c++) {
+    await waitRes(c);
+    await sleep(250 + c * 110);  // later columns keep you waiting a little longer
+    await landColumn(c);
+    await sleep(600);
+    const t = cardTier(hand[c].res);
+    if (t[5] >= 3) big++;
+    if (t[1] === "t-legend") confetti($("ch" + c));
+    hand[c].el = cardEl(c); reveal(c);
+  }
+  if (big >= 2) { banner(big >= 4 ? "MEGA WIN!" : "BIG WIN!", "--legend"); confetti($("lever")); }
+  await tests;
+  $("lever").disabled = false; busy = false;
+}
+
+// ------------------------------------------------------------------ settings change: retest every open card
+function retest() {
+  run++;
+  const open = hand.map((h, i) => i).filter((i) => !hand[i].decided);
+  open.forEach((i) => { const h = hand[i]; h.res = null; if (h.shown) { h.el.classList.remove("flipped"); h.el.classList.add("retest"); } });
+  rowLabels();
+  open.forEach((i) => { if (hand[i].slotShown) for (let r = 0; r < 4; r++) spinCell($(`r${r}_${i}`)); });
+  testAll(open);
+}
+
+function setMode(m) {
+  if (busy) return;
+  mode = m;
+  document.body.dataset.mode = m;
+  $("logo").textContent = MODES[m];
+  Object.keys(MODES).forEach((k) => $("m-" + k).classList.toggle("on", m === k));
+  $("pack").style.display = m === "pack" ? "" : "none";
+  $("gun").style.display = m === "gun" ? "flex" : "none";
+  $("slot").style.display = m === "slot" ? "flex" : "none";
+  shot = hand.length;  // the revolver starts with a reload
+  $("trigger").textContent = "Nạp đạn"; $("trigger").disabled = false;
+}
+
+$("pack").onclick = openPack;
+$("trigger").onclick = trigger;
+$("lever").onclick = pullLever;
+Object.keys(MODES).forEach((k) => ($("m-" + k).onclick = () => setMode(k)));
+$("again").onclick = () => { window.scrollTo({ top: 0, behavior: "smooth" }); ({ pack: openPack, gun: trigger, slot: pullLever })[mode](); };
+["d0", "d1", "d2", "d3", "tf", "span"].forEach((id) => $(id).addEventListener("change", retest));
+$("copy").onclick = () => navigator.clipboard.writeText($("code").textContent);
+init();
+</script>
+</body>
+</html>

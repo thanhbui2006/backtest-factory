@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>v6 · 5 thế giới</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;700&family=Special+Elite&family=Playfair+Display:ital,wght@0,700;1,400&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#1b1b1b;padding:28px;font:13px Inter;color:#111;display:grid;grid-template-columns:760px 760px;gap:24px;width:1592px}
+.p{height:470px;position:relative;overflow:hidden;border-radius:4px}
+.tag{position:absolute;left:14px;bottom:10px;font:700 11px 'JetBrains Mono';letter-spacing:.12em;opacity:.7}
+svg{display:block}
+/* 1 darkroom */
+.dk{background:radial-gradient(circle at 30% 20%,#5a0a06,#1a0302 70%);color:#ff9d8a}
+.dk .tray{position:absolute;left:30px;top:70px;width:380px;height:300px;background:#0d0d0d;border-radius:14px;box-shadow:inset 0 0 0 10px #2a2a2a}
+.dk .paper{position:absolute;left:58px;top:96px;width:324px;height:248px;background:#efe9df;filter:sepia(.3);}
+.dk .paper svg{opacity:.85}
+.dk .line{position:absolute;top:28px;left:0;right:0;border-top:1px solid #6b2a20}
+.dk .clip{position:absolute;top:22px;width:18px;height:26px;background:#b8946a;border-radius:2px}
+.dk .print{position:absolute;top:44px;width:86px;height:70px;background:#e8e2d6}
+.dk .strip{position:absolute;left:440px;top:150px;width:300px}
+.dk .strip div{display:inline-block;width:52px;height:120px;margin-right:4px;background:#efe9df}
+.dk h2{position:absolute;left:440px;top:72px;font:400 30px 'Playfair Display';font-style:italic;color:#ffb3a3}
+.dk small{position:absolute;left:440px;top:290px;width:300px;font:12px 'JetBrains Mono';color:#d07a6a;line-height:1.6}
+/* 2 crash */
+.cr{background:#e9e7e1}
+.cr .stripe{position:absolute;left:0;right:0;top:0;height:22px;background:repeating-linear-gradient(45deg,#111 0 16px,#f6c400 16px 32px)}
+.cr h2{position:absolute;left:24px;top:40px;font:800 34px Inter;letter-spacing:-.03em}
+.cr .stars{position:absolute;left:24px;top:84px;font-size:30px;color:#f6b400;letter-spacing:4px}
+.cr .grid{position:absolute;left:24px;top:140px;display:grid;grid-template-columns:repeat(3,150px);gap:10px}
+.cr .grid div{height:110px;background:#fff;border:2px solid #111;padding:8px;font:700 10px 'JetBrains Mono';position:relative}
+.cr .grid i{position:absolute;right:8px;top:8px;width:22px;height:22px;border-radius:50%;background:conic-gradient(#111 0 25%,#f6c400 0 50%,#111 0 75%,#f6c400 0)}
+.cr .grid b{position:absolute;left:8px;bottom:6px;font:800 22px Inter}
+.cr .car{position:absolute;right:24px;top:140px;width:220px;height:230px;background:#fff;border:2px solid #111;padding:10px;font:10px 'JetBrains Mono'}
+/* 3 appraisal */
+.ap{background:#14110e;color:#e8dcc4}
+.ap .cert{position:absolute;left:40px;top:34px;width:420px;height:400px;background:#f4ecda;color:#2a1e12;padding:30px;border:1px solid #c8b48a;box-shadow:0 0 0 8px #f4ecda,0 0 0 9px #b49a63}
+.ap .cert h3{font:700 24px 'Playfair Display';text-align:center;letter-spacing:.06em}
+.ap .cert p{text-align:center;font:italic 13px 'Playfair Display';margin:6px 0 16px}
+.ap .seal{position:absolute;right:26px;bottom:30px;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#d13a2a,#8a120a);color:#ffd9c9;display:grid;place-items:center;font:700 11px 'Playfair Display';text-align:center;transform:rotate(-12deg)}
+.ap dl{display:grid;grid-template-columns:1fr auto;gap:6px 10px;font:12px 'JetBrains Mono';border-top:1px solid #b49a63;padding-top:12px}
+.ap .loupe{position:absolute;left:500px;top:90px;width:200px;height:200px;border-radius:50%;border:10px solid #3a2e22;background:#f4ecda;overflow:hidden;box-shadow:0 10px 30px #000}
+.ap .side{position:absolute;left:500px;top:320px;width:240px;font:italic 15px 'Playfair Display';line-height:1.4}
+/* 4 weather */
+.we{background:#eef3f5}
+.we h2{position:absolute;left:22px;top:20px;font:800 13px 'JetBrains Mono';letter-spacing:.14em}
+.we .map{position:absolute;left:22px;top:50px;width:470px;height:300px;background:#dfe9ee;border:1px solid #9fb5bf}
+.we .bar{position:absolute;left:22px;top:366px;width:470px;height:60px;display:flex}
+.we .bar div{flex:1;display:grid;place-items:center;font:700 10px 'JetBrains Mono';border-right:1px solid #eef3f5}
+.we .bul{position:absolute;right:22px;top:50px;width:230px;height:376px;background:#fff;border:1px solid #9fb5bf;padding:14px;font:12px Inter;line-height:1.55}
+.we .bul b{font:800 26px Inter;display:block}
+/* 5 pathology */
+.pa{background:#f7f5f8}
+.pa .slides{position:absolute;left:20px;top:22px;display:flex;gap:10px}
+.pa .slides div{width:84px;height:200px;background:#fff;border:1px solid #cfc8d6;border-radius:3px;padding:6px;font:9px 'JetBrains Mono';position:relative}
+.pa .slides i{position:absolute;left:10px;right:10px;top:40px;bottom:30px;border-radius:50%;}
+.pa table{position:absolute;left:20px;top:240px;width:calc(100% - 40px);border-collapse:collapse;font:12px 'JetBrains Mono'}
+.pa th{text-align:left;font-size:10px;color:#6c6475;border-bottom:2px solid #2b2233;padding:4px 6px}
+.pa td{padding:6px;border-bottom:1px dashed #cfc8d6}
+.pa .H{color:#b3261e;font-weight:700}.pa .ok{color:#1f6f43}
+.pa h2{position:absolute;right:22px;top:24px;font:800 20px Inter;text-align:right;line-height:1.1;color:#2b2233}
+/* combo */
+.wide{grid-column:1/-1}
+.cmb{background:#f4ecda;color:#2a1e12}
+.cmb .head{position:absolute;left:30px;top:22px;right:30px;display:flex;justify-content:space-between;font:700 11px 'JetBrains Mono';letter-spacing:.14em;border-bottom:2px solid #2a1e12;padding-bottom:8px}
+.cmb h1{position:absolute;left:30px;top:56px;font:700 46px 'Playfair Display';letter-spacing:-.01em}
+.cmb .v{position:absolute;left:30px;top:118px;font:italic 18px 'Playfair Display';color:#6a5236}
+.cmb .chart{position:absolute;left:30px;top:160px;width:640px;height:250px;border:1px solid #b49a63;background:#fbf6ea}
+.cmb .lab{position:absolute;left:700px;top:56px;right:30px;bottom:30px;background:#fff;border:1px solid #b49a63;padding:14px}
+.cmb .lab table{width:100%;border-collapse:collapse;font:12px 'JetBrains Mono'}
+.cmb .lab th{text-align:left;font-size:10px;color:#8a7458;border-bottom:2px solid #2a1e12;padding:4px}
+.cmb .lab td{padding:6px 4px;border-bottom:1px dashed #d8c9a8}
+.cmb .H{color:#b3261e;font-weight:700}.cmb .ok{color:#1f6f43}
+.cmb .seal{position:absolute;left:560px;top:30px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#d13a2a,#8a120a);color:#ffe2d6;display:grid;place-items:center;text-align:center;font:700 12px/1.2 'Playfair Display';transform:rotate(-10deg);box-shadow:0 4px 0 #6a0d07}
+.cmb .note{position:absolute;left:420px;top:330px;font:600 22px Caveat;color:#b3261e;transform:rotate(-4deg)}
+</style></head><body>
+
+<!-- 1 -->
+<div class="p dk">
+  <div class="line"></div>
+  <div class="clip" style="left:60px"></div><div class="print" style="left:44px"></div>
+  <div class="clip" style="left:180px"></div><div class="print" style="left:164px;opacity:.6"></div>
+  <div class="clip" style="left:300px"></div><div class="print" style="left:284px;opacity:.3"></div>
+  <div class="tray"></div>
+  <div class="paper"><svg viewBox="0 0 324 248" width="324" height="248"><path d="M10 210 C60 200 80 160 120 170 S180 110 210 120 260 60 314 40" fill="none" stroke="#3a1a10" stroke-width="2.5" opacity=".9"/><path d="M10 210 C60 205 90 190 130 195 S200 170 240 175 314 150 314 150" fill="none" stroke="#3a1a10" stroke-width="1" stroke-dasharray="3 3" opacity=".4"/><text x="12" y="26" font-family="JetBrains Mono" font-size="11" fill="#3a1a10" opacity=".6">NQ · 5m · 2023→2026</text><text x="12" y="52" font-family="Playfair Display" font-size="30" fill="#3a1a10" opacity=".75">+345%</text></svg></div>
+  <h2>Đang hiện ảnh…</h2>
+  <div class="strip"><div style="opacity:.25"></div><div style="opacity:.45"></div><div style="opacity:.7"></div><div style="opacity:.95"></div><div style="background:#fff"></div></div>
+  <small>DẢI CHỤP THỬ · OPTIMIZE<br>fast 10 · 20 · 30 · 40 · 50<br>ô cuối "cháy sáng" = overfit</small>
+  <span class="tag">01 · PHÒNG TỐI</span>
+</div>
+
+<!-- 2 -->
+<div class="p cr">
+  <div class="stripe"></div>
+  <h2>CRASH TEST #0412</h2>
+  <div class="stars">★★★★☆</div>
+  <div class="grid">
+    <div>WALK-FORWARD<i></i><b style="color:#1f6f43">PASS</b></div>
+    <div>MONTE CARLO<i></i><b style="color:#1f6f43">PASS</b></div>
+    <div>PHÍ ×2<i></i><b style="color:#b3261e">−18%</b></div>
+    <div>NOISE 10%<i></i><b style="color:#1f6f43">PASS</b></div>
+    <div>TIMEFRAME ±<i></i><b style="color:#b36b00">WARN</b></div>
+    <div>DSR<i></i><b style="color:#1f6f43">0.97</b></div>
+  </div>
+  <div class="car">VẾT MÓP · MAX DD<svg viewBox="0 0 200 180" width="200" height="180"><rect x="20" y="70" width="160" height="60" rx="14" fill="none" stroke="#111" stroke-width="2"/><circle cx="55" cy="135" r="16" fill="#111"/><circle cx="145" cy="135" r="16" fill="#111"/><path d="M150 70 q10 30 30 25" fill="none" stroke="#b3261e" stroke-width="3"/><text x="20" y="40" font-family="Inter" font-weight="800" font-size="26" fill="#b3261e">−29.6%</text></svg></div>
+  <span class="tag">02 · PHÒNG ĐÂM THỬ</span>
+</div>
+
+<!-- 3 -->
+<div class="p ap">
+  <div class="cert">
+    <h3>GIẤY THẨM ĐỊNH</h3><p>Hiện vật số 0412 · NQ Momentum</p>
+    <dl><dt>Soi đèn UV (look-ahead)</dt><dd>sạch</dd><dt>Niên đại (số lần thử)</dt><dd>12 · DSR 0.97</dd><dt>Nguồn gốc (OOS)</dt><dd>khớp 4/5 năm</dd><dt>Đối chiếu ngẫu nhiên</dt><dd>p = 0.005</dd><dt>Định giá (vốn đề xuất)</dt><dd>$50,000</dd></dl>
+    <div class="seal">XÁC<br>THỰC<br>· 2026 ·</div>
+  </div>
+  <div class="loupe"><svg viewBox="0 0 200 200" width="180" height="180"><path d="M0 150 L30 140 L45 150 L60 120 L80 125 L100 90 L120 100 L140 60 L170 70 L200 30" fill="none" stroke="#2a1e12" stroke-width="3"/><circle cx="100" cy="90" r="5" fill="#b3261e"/></svg></div>
+  <div class="side">“Món này thật — nhưng đường viền năm 2024 có vết sửa.”</div>
+  <span class="tag">03 · NHÀ THẨM ĐỊNH</span>
+</div>
+
+<!-- 4 -->
+<div class="p we">
+  <h2>BẢN TIN · TUẦN 47</h2>
+  <div class="map"><svg viewBox="0 0 470 300" width="470" height="300">
+    <path d="M20 250 Q200 200 450 40 L450 140 Q200 240 20 260Z" fill="#9fc3d3" opacity=".5"/>
+    <path d="M20 255 Q200 215 450 90" fill="none" stroke="#1d4e63" stroke-width="2" stroke-dasharray="5 4"/>
+    <path d="M20 255 L80 240 L120 245 L170 215 L210 222 L250 190 L300 196 L340 160" fill="none" stroke="#0b2a36" stroke-width="2.5"/>
+    <circle cx="340" cy="160" r="6" fill="#0b2a36"/>
+    <g font-family="JetBrains Mono" font-size="10" fill="#1d4e63"><text x="360" y="60">95% · đường đi bão</text><text x="360" y="150">trung vị</text></g>
+    <text x="60" y="60" font-size="34">☀</text><text x="200" y="40" font-size="30">☁</text><text x="400" y="230" font-size="30">⛈</text></svg></div>
+  <div class="bar"><div style="background:#ffd36b">BULL 64%</div><div style="background:#cfdde4;flex:.45">ĐI NGANG</div><div style="background:#7d93a0;color:#fff;flex:.12">GẤU</div></div>
+  <div class="bul"><b>☀ Nắng ráo</b>Xác suất lỗ sau 1 năm: <b style="font-size:20px">11%</b>Gió giật (DD xấu nhất 5%): <b style="font-size:20px;color:#b3261e">−41%</b><br>Cảnh báo bão: dừng nếu lỗ quá $4,200 trong 21 ngày đầu.</div>
+  <span class="tag">04 · ĐÀI KHÍ TƯỢNG</span>
+</div>
+
+<!-- 5 -->
+<div class="p pa">
+  <div class="slides">
+    <div>2023<i style="background:radial-gradient(#d9a1c8,#f7e7f1)"></i></div>
+    <div>2024<i style="background:radial-gradient(#b0457f,#e9b6d3)"></i></div>
+    <div>2025<i style="background:radial-gradient(#e6c3d8,#faf0f5)"></i></div>
+    <div>VIX&gt;25<i style="background:radial-gradient(#7a1f55,#c46b9d)"></i></div>
+  </div>
+  <h2>PHIẾU<br>XÉT NGHIỆM<br><span style="font:400 11px 'JetBrains Mono'">mẫu #0412</span></h2>
+  <table><tr><th>CHỈ SỐ</th><th>KẾT QUẢ</th><th>THAM CHIẾU</th><th>CỜ</th></tr>
+    <tr><td>Sharpe</td><td>1.55</td><td>≥ 1.0</td><td class="ok">✓</td></tr>
+    <tr><td>Profit factor</td><td>1.21</td><td>≥ 1.3</td><td class="H">L</td></tr>
+    <tr><td>Max DD %</td><td>29.6</td><td>≤ 25</td><td class="H">H</td></tr>
+    <tr><td>DSR</td><td>0.97</td><td>≥ 0.95</td><td class="ok">✓</td></tr></table>
+  <span class="tag">05 · PHÒNG XÉT NGHIỆM</span>
+</div>
+
+<!-- combo -->
+<div class="p cmb wide" style="height:500px">
+  <div class="head"><span>BACKTEST FACTORY · NHÀ THẨM ĐỊNH</span><span>HỒ SƠ 0412 · 18/11/2026</span></div>
+  <h1>NQ Momentum, 5 phút</h1>
+  <div class="v">Thẩm định: <b>hàng thật</b>, kèm hai vết sửa cần xem.</div>
+  <div class="seal">HÀNG<br>THẬT<br>· DSR 0.97 ·</div>
+  <div class="chart"><svg viewBox="0 0 640 250" width="640" height="250"><g stroke="#e6dabf"><line x1="0" y1="60" x2="640" y2="60"/><line x1="0" y1="125" x2="640" y2="125"/><line x1="0" y1="190" x2="640" y2="190"/></g>
+    <path d="M10 220 L60 210 L90 222 L130 190 L170 196 L220 160 L260 172 L320 130 L360 140 L420 100 L470 112 L530 70 L630 30" fill="none" stroke="#2a1e12" stroke-width="2.5"/>
+    <path d="M10 220 L630 150" fill="none" stroke="#8a7458" stroke-dasharray="4 4"/>
+    <ellipse cx="90" cy="222" rx="26" ry="16" fill="none" stroke="#b3261e" stroke-width="2"/></svg></div>
+  <div class="note">← vết sửa 2023: lỗ 3 tháng liền</div>
+  <div class="lab"><div style="font:700 11px 'JetBrains Mono';letter-spacing:.12em;margin-bottom:8px">PHIẾU XÉT NGHIỆM</div>
+    <table><tr><th>CHỈ SỐ</th><th>KẾT QUẢ</th><th>THAM CHIẾU</th><th></th></tr>
+    <tr><td>Look-ahead</td><td>sạch</td><td>—</td><td class="ok">✓</td></tr>
+    <tr><td>Sharpe</td><td>1.55</td><td>≥ 1.0</td><td class="ok">✓</td></tr>
+    <tr><td>DSR</td><td>0.97</td><td>≥ 0.95</td><td class="ok">✓</td></tr>
+    <tr><td>Profit factor</td><td>1.21</td><td>≥ 1.3</td><td class="H">L</td></tr>
+    <tr><td>Max DD %</td><td>29.6</td><td>≤ 25</td><td class="H">H</td></tr>
+    <tr><td>Năm có lãi</td><td>3/3</td><td>≥ 60%</td><td class="ok">✓</td></tr>
+    <tr><td>Random p</td><td>0.005</td><td>&lt; 0.05</td><td class="ok">✓</td></tr></table></div>
+  <span class="tag">GỢI Ý · 3 + 5</span>
+</div>
+</body></html>

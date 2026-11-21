@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backtest Factory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;700;800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#f4f1ea; --dim:rgba(244,241,234,.6); --line:rgba(244,241,234,.2); --accent:#ffffff; --bg:#030304; }
+  * { box-sizing:border-box; margin:0; }
+  html,body { height:100%; }
+  body { background:var(--bg); color:var(--ink); font-family:Geist,system-ui,sans-serif; overflow:hidden; }
+  .scene { position:fixed; inset:0; opacity:.9; }
+  .scene { width:100%; height:100%; display:block; }
+  .glow { position:fixed; inset:0; pointer-events:none; background:
+      radial-gradient(50% 40% at 50% 30%, transparent, rgba(3,3,4,.45) 85%),
+      linear-gradient(180deg, rgba(3,3,4,.1), rgba(3,3,4,.75)); }
+  .grain { position:fixed; inset:-50%; opacity:.06; pointer-events:none;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+      animation:grain 1.2s steps(6) infinite; }
+  @keyframes grain { 0%{transform:translate(0,0)} 50%{transform:translate(-3%,2%)} 100%{transform:translate(2%,-2%)} }
+  .center { position:relative; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding-bottom:10vh !important; text-align:center; padding:0 16px; }
+  .ver { font:500 11px "Geist Mono",monospace; letter-spacing:.32em; color:var(--dim); display:flex; align-items:center; gap:14px;
+      opacity:0; animation:rise 1s .1s cubic-bezier(.2,.8,.2,1) forwards; }
+  .ver::before,.ver::after { content:""; width:36px; height:1px; background:var(--line); }
+  h1 { margin-top:28px; font-family:"Instrument Serif",Georgia,serif; font-weight:400; font-size:clamp(46px,8.5vw,128px);
+      line-height:.98; letter-spacing:-.02em; max-width:11ch; text-wrap:balance; }
+  h1 .w { display:inline-block; opacity:0; animation:rise 1.1s cubic-bezier(.2,.8,.2,1) forwards; }
+  h1 em { font-style:italic; color:#ffd9a0; text-shadow:0 0 24px rgba(255,179,107,.6); }
+  .choices { display:flex; gap:64px; margin-top:76px; flex-wrap:wrap; justify-content:center; }
+  .choice { display:flex; align-items:baseline; gap:14px; text-decoration:none; color:var(--ink); padding:6px 2px;
+      position:relative; opacity:0; animation:rise .9s cubic-bezier(.2,.8,.2,1) forwards; }
+  .choice:nth-child(1){animation-delay:1.3s} .choice:nth-child(2){animation-delay:1.42s}
+  .choice::after { content:""; position:absolute; left:0; right:0; bottom:-4px; height:1px; background:var(--line);
+      transform-origin:left; transition:background .3s, transform .5s cubic-bezier(.2,.8,.2,1); }
+  .choice kbd { font:500 11px "Geist Mono"; color:var(--accent); }
+  .choice b { font-family:"Instrument Serif",Georgia,serif; font-weight:400; font-size:30px; letter-spacing:.01em; }
+  .choice span { font-size:12px; color:var(--dim); }
+  .choice:hover b,.choice:focus-visible b { font-style:italic; }
+  .choice:hover::after,.choice:focus-visible::after { background:var(--accent); }
+  .choice:focus-visible { outline:none; }
+  @keyframes rise { from{opacity:0; transform:translateY(16px); filter:blur(6px)} to{opacity:1; transform:none; filter:none} }
+  body.leaving .center { animation:out .45s cubic-bezier(.4,0,1,1) forwards; }
+  @keyframes out { to{opacity:0; transform:scale(1.03); filter:blur(8px)} }
+  @media (prefers-reduced-motion:reduce){ *{animation:none!important; opacity:1!important; transition:none!important} }
+</style>
+</head>
+<body>
+<canvas class="scene" id="hole"></canvas>
+<div class="glow"></div><div class="grain"></div>
+<main class="center">
+  <p class="ver">Tự do tự thân</p>
+  <h1><span class="w" style="animation-delay:0.3s">Làm</span> <span class="w" style="animation-delay:0.4s">biết</span> <span class="w" style="animation-delay:0.5s">bao</span> <span class="w" style="animation-delay:0.6s">nhiêu</span> <span class="w" style="animation-delay:0.7s">là</span> <span class="w" style="animation-delay:0.95s"><em>đủ.</em></span></h1>
+  <nav class="choices">
+    <a class="choice" href="/test"><kbd>01</kbd><b>Test</b><span>backtest &amp; kiểm định</span></a>
+    <a class="choice" href="/dev"><kbd>02</kbd><b>Dev</b><span>development lab</span></a>
+  </nav>
+</main>
+<script>
+  // Background: Gargantua. A black hole with a lensed accretion disk and slow-orbiting dust (white on black, depth by brightness).
+  (function () {
+    const c = document.getElementById("hole"), g = c.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let W, H, s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const stars = Array.from({ length: 400 }, () => [rnd(), rnd(), rnd()]);
+    const dust = Array.from({ length: 600 }, () => [rnd() * Math.PI * 2, 1.25 + Math.pow(rnd(), 1.6) * 2.6, rnd(), 0]);
+    // static layers (stars, halo, ring with glow, the hole) are painted once per resize; only the dust moves
+    const bg = document.createElement("canvas"), fg = document.createElement("canvas");
+    let cx, cy, R; const tilt = 0.22;
+    const size = () => {
+      W = c.width = bg.width = fg.width = innerWidth * devicePixelRatio; H = c.height = bg.height = fg.height = innerHeight * devicePixelRatio;
+      cx = W / 2; cy = H * 0.3; R = Math.min(W, H) * 0.09;
+      const b = bg.getContext("2d"), f = fg.getContext("2d");
+      b.fillStyle = "#030304"; b.fillRect(0, 0, W, H);
+      for (const [x, y, z] of stars) { b.fillStyle = `rgba(255,255,255,${0.1 + z * 0.6})`; b.fillRect(x * W, y * H, z * 1.6 * devicePixelRatio, z * 1.6 * devicePixelRatio); }
+      const halo = b.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 3.2);
+      halo.addColorStop(0, "rgba(255,190,120,.4)"); halo.addColorStop(0.35, "rgba(255,160,90,.08)"); halo.addColorStop(1, "rgba(255,255,255,0)");
+      b.fillStyle = halo; b.fillRect(0, 0, W, H);
+      f.lineWidth = 2 * devicePixelRatio; f.strokeStyle = "rgba(255,240,215,.95)"; f.shadowColor = "#ffd9a0"; f.shadowBlur = 30 * devicePixelRatio;
+      f.beginPath(); f.arc(cx, cy, R * 1.08, 0, Math.PI * 2); f.stroke(); f.shadowBlur = 0;
+      f.fillStyle = "#000"; f.beginPath(); f.arc(cx, cy, R, 0, Math.PI * 2); f.fill();
+      for (const d of dust) d[3] = `rgba(255,${(200 + d[2] * 55) | 0},${(150 + d[2] * 100) | 0},${((0.3 + d[2] * 0.7) * (1.6 / d[1])).toFixed(2)})`;
+    };
+    size(); addEventListener("resize", size);
+    let last = -1e9;
+    const frame = (t) => {
+      if (!still) requestAnimationFrame(frame);
+      if (t - last < 33) return; last = t; // 30 fps is smooth for slow dust
+      g.drawImage(bg, 0, 0);
+      const px = 1.4 * devicePixelRatio;
+      const draw = (front) => { for (const [a0, r, , col] of dust) {
+        const a = a0 + (still ? 0 : t * 0.00022 / r), y = Math.sin(a); if ((y > 0) !== front) continue;
+        g.fillStyle = col; g.fillRect(cx + Math.cos(a) * R * r * 1.9, cy + y * R * r * tilt, px, px);
+      } };
+      draw(false); g.drawImage(fg, 0, 0); draw(true);
+    };
+    requestAnimationFrame(frame);
+  })();
+  const go = (href) => { document.body.classList.add("leaving"); setTimeout(() => (location.href = href), 380); };
+  document.querySelectorAll(".choice").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); go(a.getAttribute("href")); }));
+  addEventListener("keydown", (e) => { const k = e.key.toLowerCase(); if (k === "1") go("/test"); if (k === "2") go("/dev"); });
+</script>
+</body>
+</html>

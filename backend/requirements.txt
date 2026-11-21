@@ -1,0 +1,12 @@
+fastapi>=0.110.0
+uvicorn>=0.28.0
+pydantic>=2.0
+numpy>=1.26.0
+pandas>=2.0.0
+pyarrow>=15.0.0
+pytest>=8.0.0
+httpx>=0.25
+numba>=0.59
+scipy>=1.10
+databento>=0.40
+pymupdf>=1.24

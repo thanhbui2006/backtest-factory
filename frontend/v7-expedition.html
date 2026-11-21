@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>v7 · Expedition</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..800,0..100,0..1&family=JetBrains+Mono:wght@400;600&family=Caveat:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#efe3c8;--paper2:#e6d4ae;--ink:#2a1c0c;--ink2:#5a4426;--ink3:#8a7048;--line:#b99a62;--brass:#a8641a;--x:#b3311c;--moss:#3c6b34;--ochre:#b57414;--sea:#cfd9c9}
+*{box-sizing:border-box;margin:0}
+body{background:#1a140c;font:13px Inter;color:var(--ink);padding:30px;display:grid;gap:34px;justify-content:center}
+.f{width:1440px;height:900px;position:relative;overflow:hidden;background:var(--paper);
+ background-image:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(60,35,10,.28) 100%),repeating-radial-gradient(circle at 80% 20%,transparent 0 50px,rgba(120,85,35,.09) 50px 51px),linear-gradient(rgba(90,60,20,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(90,60,20,.07) 1px,transparent 1px);background-size:100% 100%,100% 100%,120px 120px,120px 120px}
+.cap{position:absolute;left:0;top:-26px;color:#e6d4ae;font:600 13px 'JetBrains Mono';letter-spacing:.14em}
+.mono{font-family:'JetBrains Mono'}.serif{font-family:Fraunces}.hand{font-family:Caveat}
+/* top: a rolled route map instead of a toolbar */
+.route{position:absolute;left:0;right:0;top:0;height:86px;border-bottom:2px solid var(--ink);display:flex;align-items:center;padding:0 28px;gap:22px;background:rgba(239,227,200,.85)}
+.route .logo{display:flex;align-items:center;gap:10px;font:700 18px Fraunces;letter-spacing:.02em}
+.route svg.trail{flex:1;height:70px}
+.route .voyage{font:11px 'JetBrains Mono';color:var(--ink2);text-align:right;line-height:1.6}
+.wp text{font:600 12px 'JetBrains Mono';fill:var(--ink2);letter-spacing:.08em}
+/* logbook spread */
+.book{position:absolute;left:60px;right:60px;top:120px;bottom:40px;display:grid;grid-template-columns:1fr 1fr;background:#f6ecd6;box-shadow:0 30px 60px -20px rgba(40,20,0,.6),inset 0 0 0 1px var(--line)}
+.book:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:40px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,rgba(80,50,15,.22),transparent)}
+.page{padding:34px 44px;position:relative}
+.ph{font:600 11px 'JetBrains Mono';letter-spacing:.16em;color:var(--ink3);border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:16px;display:flex;justify-content:space-between}
+.title{font:600 40px/1 Fraunces;letter-spacing:-.02em}
+.code{white-space:pre;font:12.5px/1.75 'JetBrains Mono';color:var(--ink);background:repeating-linear-gradient(transparent 0 21px,rgba(169,132,80,.25) 21px 22px);padding:6px 0 0 34px;position:relative;height:560px;overflow:hidden}
+.code:before{content:"1\a 2\a 3\a 4\a 5\a 6\a 7\a 8\a 9\a 10\a 11\a 12\a 13\a 14\a 15\a 16\a 17\a 18\a 19\a 20\a 21\a 22\a 23\a 24\a 25";white-space:pre;position:absolute;left:0;top:6px;color:var(--ink3);font-size:11px}
+.k{color:var(--x)}.s{color:var(--moss)}.c{color:var(--ink3);font-style:italic}
+.fieldrow{display:grid;grid-template-columns:150px 1fr;border-bottom:1px dashed var(--line);padding:12px 0;align-items:baseline}
+.fieldrow span{font:600 10.5px 'JetBrains Mono';letter-spacing:.14em;color:var(--ink3)}
+.fieldrow b{font:500 20px Fraunces}
+.note{font:700 24px/1.15 Caveat;color:var(--ink2)}
+.btn{display:inline-flex;align-items:center;gap:10px;background:var(--brass);color:#f6ecd6;font:600 13px 'JetBrains Mono';letter-spacing:.12em;padding:14px 22px;border-radius:999px}
+.btn.ghost{background:none;color:var(--ink);border:1.5px solid var(--ink)}
+/* full map stage */
+.stage{position:absolute;left:0;right:0;top:86px;bottom:0}
+.cart{position:absolute;background:#f6ecd6;border:1.5px solid var(--ink);padding:14px 18px;box-shadow:4px 4px 0 var(--ink)}
+.cart h4{font:600 10px 'JetBrains Mono';letter-spacing:.16em;color:var(--ink3)}
+.big{font:500 64px/1 Fraunces;letter-spacing:-.03em}
+.flag{font:600 10px 'JetBrains Mono'}
+.legend{font:11px 'JetBrains Mono';color:var(--ink2)}
+.clue{position:absolute;width:230px;background:#fbf4e2;padding:14px 16px 16px;box-shadow:0 8px 18px -8px rgba(40,20,0,.55);font-size:12px}
+.clue h5{font:600 17px Fraunces;margin:4px 0 6px}
+.clue .v{font:600 12px 'JetBrains Mono'}
+.pin{position:absolute;top:-7px;left:50%;width:14px;height:14px;border-radius:50%;transform:translateX(-50%);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.res{position:absolute;right:14px;top:12px;font:700 22px Caveat}
+.dead{background:#f3e3d6}
+.seal{border-radius:50%;display:grid;place-items:center;text-align:center;color:#ffe8da;font:600 13px/1.15 Fraunces;transform:rotate(-11deg);box-shadow:0 5px 0 rgba(80,10,0,.6)}
+</style></head><body>
+
+<!-- ============ 1 · HÀNH TRANG (port) ============ -->
+<div class="f"><div class="cap" style="position:relative;top:auto"></div>
+<div class="route">
+  <div class="logo"><svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 1l3 12 12 3-12 3-3 12-3-12L1 16l12-3z" fill="#a8641a"/><circle cx="16" cy="16" r="14" fill="none" stroke="#2a1c0c"/></svg>Backtest Factory</div>
+  <svg class="trail" viewBox="0 0 900 70"><path d="M40 40 C150 10 230 60 330 38 S520 12 600 40 760 58 860 30" fill="none" stroke="#a88a55" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round"/>
+    <g class="wp"><circle cx="40" cy="40" r="13" fill="#a8641a"/><text x="40" y="45" text-anchor="middle" fill="#f6ecd6" style="fill:#f6ecd6">⚓</text><text x="40" y="66" text-anchor="middle">HÀNH TRANG</text>
+    <circle cx="250" cy="44" r="11" fill="none" stroke="#5a4426" stroke-dasharray="3 3"/><text x="250" y="66" text-anchor="middle">LÊN ĐƯỜNG</text>
+    <circle cx="450" cy="27" r="11" fill="none" stroke="#5a4426" stroke-dasharray="3 3"/><text x="450" y="52" text-anchor="middle">DÒ MANH MỐI</text>
+    <g transform="translate(650 44)"><path d="M-9 -9 L9 9 M9 -9 L-9 9" stroke="#b3311c" stroke-width="4" stroke-linecap="round"/></g><text x="650" y="68" text-anchor="middle">ĐÀO CHỮ X</text>
+    <circle cx="860" cy="30" r="11" fill="none" stroke="#5a4426" stroke-dasharray="3 3"/><text x="860" y="56" text-anchor="middle">MANG VỀ</text></g></svg>
+  <div class="voyage">CHUYẾN #0412<br>chưa nhổ neo</div>
+</div>
+<div class="book">
+  <div class="page">
+    <div class="ph"><span>TRANG TRÁI · HÀNH TRANG</span><span>strategy.py</span></div>
+    <div class="code"><span class="c"># Đi theo VWAP, cắt lỗ theo ATR</span>
+<span class="k">def</span> generate_signals(df, fast=<b>10</b>, slow=<b>40</b>):
+    vwap = (df.close * df.volume).cumsum() / df.volume.cumsum()
+    trend = df.close.ewm(fast).mean() - df.close.ewm(slow).mean()
+    exits(stop=<b>1.5</b>, target=<b>3.0</b>, basis=<span class="s">"atr"</span>)
+    <span class="k">return</span> ((df.close &gt; vwap) &amp; (trend &gt; 0)).astype(float)
+</div>
+  </div>
+  <div class="page">
+    <div class="ph"><span>TRANG PHẢI · HẢI TRÌNH</span><span>chuẩn bị nhổ neo</span></div>
+    <div class="title">Kế hoạch chuyến đi</div>
+    <p class="note" style="margin:10px 0 18px">"Đi đâu, bao lâu, mang theo bao nhiêu vốn?"</p>
+    <div class="fieldrow"><span>VÙNG BIỂN</span><b>NQ · Nasdaq 100 futures</b></div>
+    <div class="fieldrow"><span>NHỊP SÓNG</span><b>5 phút</b></div>
+    <div class="fieldrow"><span>THỜI GIAN</span><b>01/01/2023 → 18/11/2026</b></div>
+    <div class="fieldrow"><span>VÙNG CẤM (OOS)</span><b>20% cuối · để dành kiểm tra</b></div>
+    <div class="fieldrow"><span>VỐN · PHÍ</span><b>$50,000 · $2.5/lệnh · 1 tick trượt</b></div>
+    <div style="position:absolute;left:44px;right:44px;bottom:36px;display:flex;justify-content:space-between;align-items:center">
+      <span class="note" style="font-size:20px">⚑ 12 lần thử trước trên vùng biển này</span><span class="btn">NHỔ NEO →</span></div>
+  </div>
+</div>
+<div style="position:absolute;left:24px;bottom:12px" class="mono legend">01 · BẾN CẢNG — cuốn sổ hải trình mở đôi: trái là code, phải là kế hoạch. Không còn thanh toolbar.</div>
+</div>
+
+<!-- ============ 2 · LÊN ĐƯỜNG (voyage on the map) ============ -->
+<div class="f">
+<div class="route" style="height:58px"><div class="logo" style="font-size:15px">⚓ → <span style="color:#a8641a">LÊN ĐƯỜNG</span> → manh mối → ✕ → về</div><div style="flex:1"></div><div class="voyage">NQ · 5m · 2023–2026 · 1,547 lần thả neo</div></div>
+<div class="stage" style="top:58px">
+  <svg width="1440" height="842" viewBox="0 0 1440 842" style="position:absolute;inset:0">
+    <!-- coastline / regime islands -->
+    <path d="M0 700 C200 660 300 720 480 690 S800 640 1000 690 1300 650 1440 670 L1440 842 L0 842Z" fill="#cfd9c9" opacity=".6"/>
+    <path d="M0 720 C260 690 330 740 500 715 S820 670 1020 712 1300 680 1440 696" fill="none" stroke="#8aa08a"/>
+    <g font-family="JetBrains Mono" font-size="10" fill="#5a6e5a" letter-spacing="2"><text x="120" y="770">VÙNG LẶNG · VIX &lt; 15</text><text x="640" y="760">GIÓ MẠNH · VIX 15–25</text><text x="1120" y="772">BÃO · VIX &gt; 25</text></g>
+    <!-- scale bar = time -->
+    <g transform="translate(110 640)" font-family="JetBrains Mono" font-size="10" fill="#5a4426"><rect width="300" height="6" fill="none" stroke="#2a1c0c"/><rect width="75" height="6" fill="#2a1c0c"/><rect x="150" width="75" height="6" fill="#2a1c0c"/><text y="22">2023</text><text x="140" y="22">2024</text><text x="290" y="22">2025</text></g>
+    <!-- benchmark faint route -->
+    <path d="M110 560 C300 540 500 520 700 470 S1100 420 1330 380" fill="none" stroke="#8a7048" stroke-width="1.5" stroke-dasharray="6 6"/>
+    <!-- the voyage (equity) -->
+    <path d="M110 580 L170 560 L210 590 L260 540 L320 552 L380 500 L430 515 L500 440 L560 460 L610 400 L680 420 L740 340 L800 360 L860 300 L930 320 L1000 250 L1060 270 L1130 200 L1200 215 L1270 150 L1330 130" fill="none" stroke="#2a1c0c" stroke-width="3" stroke-linejoin="round"/>
+    <!-- storms = drawdowns -->
+    <g fill="#b3311c" opacity=".14"><ellipse cx="200" cy="585" rx="50" ry="26"/><ellipse cx="680" cy="420" rx="40" ry="22"/></g>
+    <g font-family="Caveat" font-size="22" fill="#b3311c" font-weight="700"><text x="150" y="630">bão: −29.6%</text></g>
+    <!-- trade flags -->
+    <g font-family="JetBrains Mono" font-size="9"><path d="M500 440 v-24 l14 6 -14 6" fill="none" stroke="#3c6b34" stroke-width="1.5"/><path d="M1000 250 v-24 l14 6 -14 6" fill="none" stroke="#3c6b34" stroke-width="1.5"/><path d="M210 590 v-24 l14 6 -14 6" fill="none" stroke="#b3311c" stroke-width="1.5"/></g>
+    <!-- compass -->
+    <g transform="translate(1330 560)"><circle r="56" fill="none" stroke="#2a1c0c"/><circle r="44" fill="none" stroke="#a88a55" stroke-dasharray="2 4"/><path d="M0 -52 L8 0 L0 52 L-8 0Z" fill="#a8641a"/><path d="M-52 0 L0 8 L52 0 L0 -8Z" fill="#2a1c0c" opacity=".7"/><text y="-62" text-anchor="middle" font-family="Fraunces" font-size="14">N</text></g>
+    <!-- ship at end -->
+    <text x="1318" y="122" font-size="26">⛵</text>
+  </svg>
+  <div class="cart" style="left:40px;top:28px;width:420px">
+    <h4>TỔNG HẢI TRÌNH · NET RETURN</h4>
+    <div class="big" style="color:#3c6b34">+345.15%</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px;border-top:1px dashed #b99a62;padding-top:10px">
+      <div><h4>SHARPE</h4><b class="serif" style="font-size:22px;color:#3c6b34">1.55</b></div>
+      <div><h4>BÃO LỚN NHẤT</h4><b class="serif" style="font-size:22px;color:#b3311c">−29.6%</b></div>
+      <div><h4>WIN · PF</h4><b class="serif" style="font-size:22px">69.8% · <span style="color:#b57414">1.21</span></b></div>
+    </div>
+  </div>
+  <div class="cart" style="left:40px;top:250px;width:250px;box-shadow:none;border-style:dashed">
+    <h4>CHÚ GIẢI</h4>
+    <div class="legend" style="line-height:2">━ chuyến của bạn<br>┅ đi theo buy &amp; hold (+104%)<br><span style="color:#3c6b34">⚑</span> lệnh lãi · <span style="color:#b3311c">⚑</span> lệnh lỗ<br><span style="color:#b3311c">◯</span> vùng bão = drawdown</div>
+  </div>
+  <div style="position:absolute;right:40px;top:28px;display:flex;gap:10px" class="mono"><span class="btn ghost" style="padding:9px 14px">BIỂU ĐỒ GIÁ</span><span class="btn ghost" style="padding:9px 14px">SỔ LỆNH</span><span class="btn ghost" style="padding:9px 14px">PHÂN TÍCH</span></div>
+  <div style="position:absolute;left:50%;bottom:22px;transform:translateX(-50%)" class="btn">DÒ MANH MỐI →</div>
+</div>
+<div style="position:absolute;left:24px;bottom:12px" class="mono legend">02 · HẢI TRÌNH — equity là con đường trên bản đồ, drawdown là vùng bão, regime là các vùng biển, trục thời gian là thước tỉ lệ.</div>
+</div>
+
+<!-- ============ 3 · DÒ MANH MỐI (clue board) ============ -->
+<div class="f" style="background-color:#d9c39a">
+<div class="route" style="height:58px"><div class="logo" style="font-size:15px">⚓ → lên đường → <span style="color:#a8641a">DÒ MANH MỐI</span> → ✕ → về</div><div style="flex:1"></div><div class="voyage">9 tìm thấy · 2 ngõ cụt · 1 chưa rõ</div></div>
+<svg width="1440" height="842" style="position:absolute;left:0;top:58px"><g stroke="#b3311c" stroke-width="1.6" fill="none" opacity=".75"><path d="M300 150 Q520 260 720 170"/><path d="M720 170 Q900 330 1110 200"/><path d="M300 150 Q360 420 520 520"/><path d="M1110 200 Q1080 450 930 560"/></g></svg>
+<div class="clue" style="left:180px;top:150px;transform:rotate(-3deg)"><i class="pin" style="background:#3c6b34"></i><span class="mono" style="font-size:10px;color:#8a7048">MANH MỐI 01 · SHARPE</span><h5>Gió thuận đều</h5><span class="v">1.55 · cần ≥ 1.0</span><span class="res" style="color:#3c6b34">✓ thấy</span></div>
+<div class="clue" style="left:600px;top:120px;transform:rotate(2deg)"><i class="pin" style="background:#3c6b34"></i><span class="mono" style="font-size:10px;color:#8a7048">MANH MỐI 02 · DEFLATED SHARPE</span><h5>Không phải may mắn sau 12 lần thử</h5><span class="v">DSR 0.97 · cần ≥ 0.95</span><span class="res" style="color:#3c6b34">✓ thấy</span></div>
+<div class="clue dead" style="left:990px;top:150px;transform:rotate(-1.5deg)"><i class="pin" style="background:#b3311c"></i><span class="mono" style="font-size:10px;color:#8a7048">MANH MỐI 03 · PROFIT FACTOR</span><h5>Lãi chưa đủ dày</h5><span class="v">1.21 · cần ≥ 1.3</span><span class="res" style="color:#b3311c">✕ cụt</span></div>
+<div class="clue" style="left:400px;top:470px;transform:rotate(1.5deg)"><i class="pin" style="background:#3c6b34"></i><span class="mono" style="font-size:10px;color:#8a7048">MANH MỐI 04 · LOOK-AHEAD</span><h5>Không ai nhìn trộm bản đồ</h5><span class="v">tín hiệu nhân quả</span><span class="res" style="color:#3c6b34">✓ thấy</span></div>
+<div class="clue dead" style="left:820px;top:500px;transform:rotate(-2.5deg)"><i class="pin" style="background:#b3311c"></i><span class="mono" style="font-size:10px;color:#8a7048">MANH MỐI 05 · DRAWDOWN</span><h5>Một cơn bão quá lớn</h5><span class="v">29.6% · cần ≤ 25%</span><span class="res" style="color:#b3311c">✕ cụt</span></div>
+<div class="clue" style="left:1180px;top:430px;transform:rotate(3deg);background:#f7ecc8"><i class="pin" style="background:#b57414"></i><span class="mono" style="font-size:10px;color:#8a7048">MANH MỐI 06 · FITNESS</span><h5>Chưa đo được</h5><span class="v">đòn bẩy quá lớn để áp dụng</span><span class="res" style="color:#b57414">? chưa rõ</span></div>
+<div style="position:absolute;left:70px;bottom:60px;width:300px" class="note">“Hai manh mối dẫn vào ngõ cụt — sợi chỉ đỏ nối chúng với nhau: cùng là chuyện rủi ro, không phải chuyện lợi thế.”</div>
+<div style="position:absolute;left:50%;bottom:22px;transform:translateX(-50%)" class="btn">ĐẾN CHỖ ĐÀO ✕ →</div>
+<div style="position:absolute;left:24px;bottom:8px" class="mono legend">03 · BẢNG MANH MỐI — mỗi kiểm định là một tờ ghi chú ghim lên bàn; chỉ đỏ nối các manh mối liên quan; bấm vào để lật mặt sau (bằng chứng, nguồn).</div>
+</div>
+
+<!-- ============ 4 · ĐÀO CHỮ X (verdict) ============ -->
+<div class="f">
+<div class="route" style="height:58px"><div class="logo" style="font-size:15px">⚓ → lên đường → manh mối → <span style="color:#b3311c">✕ ĐÀO</span> → về</div><div style="flex:1"></div></div>
+<svg width="1440" height="842" style="position:absolute;left:0;top:58px">
+  <g transform="translate(400 420)"><circle r="230" fill="none" stroke="#a88a55" stroke-dasharray="3 8"/><circle r="150" fill="none" stroke="#a88a55" stroke-dasharray="3 8"/>
+  <path d="M-90 -90 L90 90 M90 -90 L-90 90" stroke="#b3311c" stroke-width="22" stroke-linecap="round"/></g>
+  <g font-family="Caveat" font-size="24" fill="#5a4426" font-weight="700"><text x="120" y="160">đào ở đây, sâu 3 năm 10 tháng</text></g>
+</svg>
+<div class="seal" style="position:absolute;left:470px;top:480px;width:150px;height:150px;background:radial-gradient(circle at 38% 32%,#6f9a63,#3c6b34 55%,#24431f)">KHO BÁU<br>THẬT<br><span style="font-size:10px">· có vết sửa ·</span></div>
+<div style="position:absolute;left:760px;top:120px;width:600px">
+  <div class="mono" style="font-size:11px;letter-spacing:.16em;color:#8a7048">PHÁN QUYẾT TẠI CHỮ X</div>
+  <div class="title" style="font-size:58px;margin:10px 0">Có triển vọng</div>
+  <p class="serif" style="font-size:20px;font-style:italic;color:#5a4426;margin-bottom:26px">Rương có vàng thật, nhưng hai thanh bị sứt: lãi mỏng và một cơn bão lớn.</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+    <div style="border-top:3px solid #3c6b34;padding-top:10px"><div class="mono" style="font-size:10px;letter-spacing:.14em;color:#3c6b34">TRONG RƯƠNG</div>
+      <p class="serif" style="font-size:16px;line-height:1.6">✓ Lợi thế vượt chuẩn khắt khe (t = 3.0)<br>✓ Không phải may mắn sau 12 lần thử<br>✓ 3/3 năm có lãi</p></div>
+    <div style="border-top:3px solid #b3311c;padding-top:10px"><div class="mono" style="font-size:10px;letter-spacing:.14em;color:#b3311c">VẾT SỨT</div>
+      <p class="serif" style="font-size:16px;line-height:1.6">✕ Profit factor 1.21 &lt; 1.3<br>✕ Drawdown 29.6% &gt; 25%</p></div>
+  </div>
+  <div style="margin-top:26px;border:1.5px dashed #2a1c0c;padding:14px 18px"><div class="mono" style="font-size:10px;letter-spacing:.14em;color:#8a7048">VIỆC CẦN LÀM TRƯỚC KHI MANG VỀ</div>
+    <p class="note" style="margin-top:6px">1. giảm size 30% để bão ≤ 25% &nbsp; 2. lọc giờ 8–9h (lỗ nặng nhất)</p></div>
+</div>
+<div style="position:absolute;left:50%;bottom:22px;transform:translateX(-50%)" class="btn">MANG VỀ →</div>
+<div style="position:absolute;left:24px;bottom:8px" class="mono legend">04 · CHỖ ĐÀO — một màn duy nhất, nói một câu: có kho báu hay không. Con dấu sáp = mức tin cậy; hai cột: có gì trong rương / vết sứt.</div>
+</div>
+
+<!-- ============ 5 · MANG VỀ (monte carlo voyages) ============ -->
+<div class="f">
+<div class="route" style="height:58px"><div class="logo" style="font-size:15px">⚓ → lên đường → manh mối → ✕ → <span style="color:#a8641a">MANG VỀ</span></div><div style="flex:1"></div></div>
+<svg width="1440" height="842" style="position:absolute;left:0;top:58px">
+  <g fill="none" stroke="#2a1c0c" opacity=".09">
+    <path d="M120 600 C400 560 700 420 1300 160"/><path d="M120 600 C400 590 700 520 1300 330"/><path d="M120 600 C400 610 700 600 1300 520"/><path d="M120 600 C400 560 700 380 1300 90"/><path d="M120 600 C380 620 700 650 1300 690"/><path d="M120 600 C400 570 700 480 1300 260"/></g>
+  <path d="M120 600 C400 540 700 380 1300 100 L1300 600 C700 640 400 620 120 600Z" fill="#a8641a" opacity=".12"/>
+  <path d="M120 600 C400 570 700 470 1300 280 L1300 470 C700 580 400 600 120 600Z" fill="#a8641a" opacity=".2"/>
+  <path d="M120 600 C400 585 700 520 1300 380" fill="none" stroke="#a8641a" stroke-width="2.5" stroke-dasharray="7 5"/>
+  <path d="M0 720 L1440 720" stroke="#b3311c" stroke-dasharray="4 6"/><text x="1200" y="740" font-family="JetBrains Mono" font-size="11" fill="#b3311c">ĐÁ NGẦM · cháy tài khoản</text>
+  <text x="100" y="630" font-size="34">⚓</text><text x="1300" y="384" font-size="30">🏝</text>
+</svg>
+<div class="cart" style="left:40px;top:40px;width:460px"><h4>200 CHUYẾN ĐI KHÁC CÓ THỂ ĐÃ XẢY RA</h4>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px">
+    <div><h4>VỀ BẾN CÓ LÃI</h4><b class="serif" style="font-size:30px;color:#3c6b34">89%</b></div>
+    <div><h4>CHUYẾN GIỮA</h4><b class="serif" style="font-size:30px">+212%</b></div>
+    <div><h4>MẮC ĐÁ</h4><b class="serif" style="font-size:30px;color:#b3311c">3%</b></div></div></div>
+<div class="cart" style="right:40px;bottom:110px;width:380px;transform:rotate(1.5deg)"><h4>HẢI ĐỒ MANG VỀ</h4><p class="serif" style="font-size:16px;margin:8px 0 12px">Cuộn bản đồ này (PDF) gồm hải trình, bảng manh mối, chỗ đào và 200 chuyến thử.</p><span class="btn" style="padding:10px 16px">CUỘN HẢI ĐỒ · PDF</span></div>
+<div style="position:absolute;left:24px;bottom:8px" class="mono legend">05 · BẾN VỀ — Monte Carlo là chùm 200 con đường từ bến xuất phát; dải đậm = 50% chuyến giữa; đường đỏ = đá ngầm (ruin).</div>
+</div>
+<script>
+// #1..#5 shows one screen fitted to the window (for review screenshots)
+const n=+location.hash.slice(1); if(n){const fs=[...document.querySelectorAll('.f')];fs.forEach((f,i)=>f.style.display=i===n-1?'':'none');
+document.body.style.cssText='padding:0;display:block;background:#1a140c;overflow:hidden';const f=fs[n-1];const k=Math.min(innerWidth/1440,innerHeight/900);
+f.style.transform=`scale(${k})`;f.style.transformOrigin='0 0';}
+</script></body></html>

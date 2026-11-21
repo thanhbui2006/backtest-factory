@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Development Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/lab.css">
+</head>
+<body>
+<header class="top">
+  <a class="back" href="/">← Khởi động</a>
+  <div class="brand"><b>Development Lab</b></div>
+  <button id="theme" class="ghost" type="button" title="Đổi sáng/tối">◐</button>
+  <a class="switch" href="/test">Sang Test →</a>
+</header>
+<div class="shell">
+  <nav class="rail" id="rail">
+    <small>Quy trình</small>
+    <a href="#paper" class="on"><i>01</i>Ý tưởng · Paper</a>
+    <a href="#discover"><i>02</i>Khám phá</a>
+    <a href="#ml"><i>03</i>Học máy</a>
+    <a href="#workshop"><i>04</i>Tinh chỉnh</a>
+    <a href="#hybrid"><i>05</i>Lai tạo</a>
+    <small>Bằng chứng</small>
+    <a href="#hypo"><i>06</i>Giả thuyết</a>
+    <a href="#levels"><i>07</i>Hạ cấp dữ liệu</a>
+    <small>Công cụ</small>
+    <a href="#run"><i>·</i>Chạy thử</a>
+    <a href="#frontier"><i>·</i>Frontier</a>
+    <a href="#verify-sec"><i>·</i>Kiểm chứng</a>
+    <a href="#library"><i>·</i>Thư viện</a>
+  </nav>
+  <main class="content">
+    <section id="paper" class="sec">
+      <div class="sec-head"><h2>Paper → Chiến lược</h2><p>Bỏ một paper vào. Lab đọc hiểu, thẩm định theo chuẩn quant, mã hóa thành code chạy trên nến, kiểm chứng code, đo qua các cổng, rồi xuất sang Test. Mọi bước đều được lưu lại.</p></div>
+      <div class="pgrid">
+        <aside class="card plist">
+          <div class="card-head"><h3>Thư viện paper</h3><span id="pp-engine" class="pill">kiểm tra Claude…</span></div>
+          <label class="drop" id="pp-drop"><input type="file" id="pp-file" accept="application/pdf" hidden>
+            <b>Thả PDF vào đây</b><span>hoặc bấm để chọn file</span></label>
+          <ul id="pp-list"></ul>
+        </aside>
+        <div id="pp-main" class="pmain"><div class="card"><p class="empty">Chọn hoặc tải lên một paper.</p></div></div>
+      </div>
+    </section>
+
+    <section id="discover" class="sec">
+      <div class="sec-head"><h2>Khám phá: thử mọi tổ hợp, rút ra top ý tưởng</h2><p>Lấy ý từ paper (hoặc thư viện), tự sinh mọi biến thể: khối tín hiệu × tham số × bộ lọc chế độ × nhịp cân lại × ghép cặp. Toàn bộ không gian được ghi sổ trước khi chạy, rồi xếp hạng bằng Sharpe bền, khử thiên lệch tìm kiếm (N hiệu dụng, DSR, PBO, SPA), chốt danh sách ngắn, và chỉ khi đó mới mở ngoài mẫu.</p></div>
+      <form id="dc-form" class="card dcform">
+        <div class="field"><span>Mã</span><div id="dc-syms" class="chips"></div></div>
+        <div class="field"><span>Bộ lọc chế độ</span><div id="dc-filters" class="chips"></div></div>
+        <div class="field row"><label>Khung <select id="dc-tf"><option>1D</option><option>4h</option><option>1h</option></select></label>
+          <label>Hết trong mẫu <input id="dc-isend" type="date" value="2020-12-31"></label>
+          <label>Ước lượng vol <select id="dc-vol"><option value="ewma">EWMA giá đóng cửa (MOP)</option><option value="gk">EWMA Garman-Klass (biên độ nến)</option></select></label>
+          <label class="chk"><input type="checkbox" id="dc-pairs" checked> Ghép cặp ý</label>
+          <span id="dc-paper" class="pill">nguồn: thư viện</span>
+          <button type="submit" class="go">Chạy toàn bộ không gian</button></div>
+      </form>
+      <div id="dc-out"><div class="card"><p class="empty">Chưa chạy. Bấm “Chạy toàn bộ không gian”, hoặc từ một paper bấm “Phát triển ý”.</p></div></div>
+    </section>
+
+
+    <section id="ml" class="sec">
+      <div class="sec-head"><h2>Học máy: 8 mô hình cổ điển</h2><p>Linear, logistic, cây quyết định, random forest, k-NN, SVM, k-means (chế độ thị trường), PCA. Mẫu theo tuần × mã, biến chỉ dùng dữ liệu quá khứ, walk-forward mở rộng theo năm có purge nhãn chồng lấn, chuẩn hóa chỉ trên tập train, ra tiền qua đúng engine backtest, khử 8 lần thử. Chi tiết: reports/Học máy cổ điển trong quant.md.</p></div>
+      <form id="ml-form" class="card dcform"><div class="field row"><label>Hết trong mẫu <input id="ml-isend" type="date" value="2020-12-31"></label><span class="note">ES · NQ · GC, nến ngày</span><button type="submit" class="go">Chạy 8 mô hình</button></div></form>
+      <div id="ml-out"><div class="card"><p class="empty">Chưa chạy (khoảng 15 giây).</p></div></div>
+    </section>
+
+    <section id="workshop" class="sec">
+      <div class="sec-head"><h2>Tinh chỉnh một ứng viên</h2><p>Mở một ứng viên từ Khám phá (hoặc tự lắp khối) để chỉnh tay. Quy trình: giả thuyết → thiết kế → trong mẫu → độ bền → đa kiểm định → chịu phí → ngoài mẫu → triển khai. Mọi lần chạy được ghi sổ; DSR tự trừ theo số thiết kế bạn đã thử.</p></div>
+      <div class="wsgrid">
+        <form id="ws-form" class="card wsform">
+          <div class="step"><b>1</b><h3>Giả thuyết</h3></div>
+          <label>Tên chiến lược <input id="ws-name" value="trend-es-nq-gc" required></label>
+          <label>Cơ chế (vì sao lợi thế tồn tại?) <textarea id="ws-mech" rows="2" placeholder="VD: nhà đầu tư phản ứng chậm với tin, xu hướng kéo dài (MOP 2012)"></textarea></label>
+          <label>Dự đoán đo được <textarea id="ws-pred" rows="2" placeholder="VD: Sharpe trong mẫu > 0.5 sau phí trên ES, NQ, GC"></textarea></label>
+          <label>Điều gì sẽ bác bỏ nó? <textarea id="ws-fals" rows="2" placeholder="VD: PSR < 95% hoặc Sharpe ngoài mẫu < 0"></textarea></label>
+          <p class="note" id="ws-reg"></p>
+          <div class="step"><b>2</b><h3>Dữ liệu</h3></div>
+          <div id="ws-syms" class="chips"></div>
+          <div class="row3">
+            <label>Khung <select id="ws-tf"><option>1D</option><option>4h</option><option>1h</option><option>30m</option><option>15m</option></select></label>
+            <label>Hết trong mẫu <input id="ws-isend" type="date" value="2020-12-31"></label>
+            <label>Vốn ($) <input id="ws-cap" type="number" step="any" value="1000000"></label>
+          </div>
+          <div class="step"><b>3</b><h3>Tín hiệu (nến L1)</h3></div>
+          <div id="ws-palette" class="palette"></div>
+          <div id="ws-blocks"></div>
+          <label>Bộ lọc chế độ <select id="ws-filter"><option value="none">Không lọc</option><option value="vol_low">Chỉ khi vol thấp</option><option value="vol_high">Chỉ khi vol cao</option><option value="trend_align">Chỉ theo hướng MA200</option></select></label>
+          <label>Gộp tín hiệu <select id="ws-comb"><option value="mean">Trung bình có trọng số (giữ độ mạnh)</option><option value="vote">Biểu quyết theo dấu</option></select></label>
+          <div class="step"><b>4</b><h3>Vốn &amp; thực thi</h3></div>
+          <div class="row3">
+            <label>Sizing <select id="ws-size"><option value="vol_target">Vol mục tiêu (EWMA, MOP)</option><option value="fixed">Số hợp đồng cố định</option></select></label>
+            <label id="ws-sizev-l">Vol mục tiêu <input id="ws-sizev" type="number" step="any" value="0.10"></label>
+            <label>Cân lại <select id="ws-reb"><option value="monthly">Cuối tháng</option><option value="weekly">Cuối tuần</option><option value="bar">Mỗi nến</option></select></label>
+          </div>
+          <div class="row3">
+            <label>Phí/lượt ($) <input id="ws-comm" type="number" step="any" value="2.5"></label>
+            <label>Trượt giá (tick) <input id="ws-slip" type="number" step="any" value="1"></label>
+            <span></span>
+          </div>
+          <div class="step"><b>5</b><h3>Độ bền (tùy chọn)</h3></div>
+          <div class="row3">
+            <label>Tham số quét <select id="ws-gparam"><option value="">— không —</option></select></label>
+            <label style="grid-column:span 2">Các giá trị (phẩy) <input id="ws-gvals" placeholder="126, 189, 252, 315, 378"></label>
+          </div>
+          <label class="chk"><input type="checkbox" id="ws-oos"> Mở dữ liệu ngoài mẫu (chỉ khi đã chốt thiết kế; số lần mở được ghi lại)</label>
+          <button type="submit" class="go">Chạy qua các cổng</button>
+        </form>
+        <div class="wsres">
+          <div class="card"><div class="card-head"><h3>Cổng kiểm định</h3><span id="ws-trials"></span></div><ol id="ws-gates" class="gates"><li class="empty">Chưa chạy.</li></ol></div>
+          <div class="kpis" id="ws-kpis"></div>
+          <div class="card"><div class="card-head"><h3>Equity sau phí</h3><span>vạch đứt = hết trong mẫu</span></div><svg id="ws-eq" class="chart" viewBox="0 0 1000 300"></svg></div>
+          <div class="card" id="ws-gridcard" hidden><div class="card-head"><h3>Quét tham số</h3><span id="ws-gridsub"></span></div><div id="ws-grid" class="hbars"></div></div>
+          <div class="card"><div class="card-head"><h3>Triển khai: code chạy trên nến L1</h3><span>đúng đoạn code đã được kiểm định</span></div>
+            <pre id="ws-src" class="formula code">—</pre>
+            <div class="form" style="margin-top:10px"><button type="button" id="ws-copy">Sao chép</button><button type="button" id="ws-send">Gửi sang Test</button><span id="ws-sent" class="note"></span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="hybrid" class="sec">
+      <div class="sec-head"><h2>Lai tạo</h2><p>2 tín hiệu × 2 mô hình vol × 2 cách gộp = 8 tổ hợp. Quyết định cuối tháng, giữ một tháng, phí $2.5/lượt + 1 tick, làm tròn 0.1 hợp đồng (micro).</p></div>
+      <div class="kpis" id="ov-kpis"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+      <div class="grid2">
+        <div class="card span2"><div class="card-head"><h3>Equity sau phí (% vốn)</h3><span id="hy-range"></span></div>
+          <svg id="hy-eq" class="chart" viewBox="0 0 1000 300"></svg><div id="hy-legend" class="legend"></div></div>
+        <div class="card"><div class="card-head"><h3>Sharpe theo tổ hợp</h3><span>tín hiệu × vol × gộp</span></div><div id="hy-heat"></div></div>
+        <div class="card"><div class="card-head"><h3>Có phải chỉ là may mắn?</h3><span>Bailey &amp; López de Prado</span></div><div id="hy-gauges" class="gauges"></div></div>
+        <div class="card"><div class="card-head"><h3>Cuộc thi dự báo vol</h3><span>QLIKE (thấp hơn = tốt hơn), Diebold-Mariano</span></div><div id="hy-vol"></div></div>
+        <div class="card"><div class="card-head"><h3>Tương quan giữa 8 tổ hợp</h3><span>gần 1 = gần như cùng một chiến lược</span></div><div id="hy-corr"></div></div>
+        <div class="card span2"><div class="card-head"><h3>Bảng chi tiết</h3><span></span></div><div id="hy-table"></div></div>
+      </div>
+      <div class="finding" id="hy-finding"></div>
+      <div class="card" style="margin-top:14px"><div class="card-head"><h3>Tiêu chí mới lai từ kiến thức đã có: Sharpe bền</h3><span>dùng để xếp hạng ở Khám phá</span></div>
+        <pre class="formula">RS = min( Sharpe ở phí ×2 ,  trung vị Sharpe của {biến thể, các lân cận một bước} )</pre>
+        <p class="note">Ghép hai lỗi chọn chiến lược hay gặp thành một con số: lợi thế mỏng hơn phí (Harvey-Liu, quy tắc “phí ×2”) và đỉnh tham số đơn lẻ (quy tắc vùng phẳng của Pardo). Biến thể chỉ được điểm cao khi vừa đủ rẻ vừa nằm giữa một vùng tham số cùng tốt. Sau đó DSR tính trên N hiệu dụng (đo từ tương quan P&amp;L của toàn không gian) khử phần may mắn do tìm kiếm.</p>
+        <table class="t" style="margin-top:10px"><thead><tr><th>Mô phỏng 300 lần · 50 biến thể (1 vùng phẳng có lợi thế thật, 8 họ nhiễu, 1 bẫy phí)</th><th class="n">Chọn theo Sharpe thô</th><th class="n">Chọn theo Sharpe bền</th></tr></thead><tbody>
+          <tr><td>Chọn trúng lợi thế thật</td><td class="n">53.7%</td><td class="n pos">60.7%</td></tr>
+          <tr><td>Rơi vào bẫy phí (lãi gộp lớn, lãi ròng mỏng)</td><td class="n neg">8.3%</td><td class="n pos">0.0%</td></tr>
+          <tr><td>Lợi thế thật trung bình của biến thể được chọn</td><td class="n">0.0165</td><td class="n pos">0.0182</td></tr></tbody></table>
+        <p class="note">Test: backend/tests/test_discovery.py::test_criterion_beats_raw_sharpe_on_simulation. Cải thiện có thật nhưng vừa phải; tác dụng lớn nhất là tránh bẫy phí.</p></div>
+    </section>
+
+    <section id="levels" class="sec">
+      <div class="sec-head"><h2>Hạ cấp dữ liệu: L3 → L2 → L1 → nến</h2><p>Cùng một dòng message MBO (L3), tự suy ra cái mà từng gói dữ liệu nhìn thấy, rồi đo còn giữ được bao nhiêu sức giải thích. Mục tiêu: dev ở level cao, chạy ở L1/nến.</p></div>
+      <div id="lv-out" class="grid2"><p class="empty">Đang dựng sổ lệnh ES/NQ từ MBO… (chạy nền, vài chục phút)</p></div>
+    </section>
+
+    <section id="hypo" class="sec">
+      <div class="sec-head"><h2>Giả thuyết đăng ký trước</h2><p>Viết ra giả thuyết, phép kiểm và ngưỡng <b>trước</b> khi chạy (docs/preregistration-2026-11-19.md). Holm-Bonferroni α = 5% trên 6 phép kiểm chính. Kết quả âm được báo như kết quả âm.</p></div>
+      <div id="hy-holm" class="card" style="margin-bottom:14px"></div>
+      <div class="grid2" id="hypo-cards"></div>
+    </section>
+
+    <section id="run" class="sec">
+      <div class="sec-head"><h2>Chạy thử một mã</h2><p>TSMOM (Moskowitz, Ooi, Pedersen 2012) + HAR-RV (Corsi 2009) + Realized GARCH (Hansen, Huang, Shek 2012).</p></div>
+      <div class="card">
+        <form id="run-form" class="form">
+          <label>Dữ liệu <select id="run-file"></select></label>
+          <label>Vol mục tiêu <input id="run-vol" type="number" step="any" min="0.01" max="1" value="0.10"></label>
+          <label>Vốn ($) <input id="run-cap" type="number" step="any" min="1000" value="1000000"></label>
+          <button type="submit">Chạy</button>
+        </form>
+        <div id="run-out"></div>
+      </div>
+    </section>
+
+    <section id="frontier" class="sec">
+      <div class="sec-head"><h2>Efficient frontier</h2><p>Markowitz 1952 / Merton 1972, kèm 1/N, nghịch đảo vol, risk parity. Trong mẫu: chỉ để hiểu cấu trúc rủi ro, không để chọn tỉ trọng.</p></div>
+      <div class="card">
+        <form id="ef-form" class="form"><div id="ef-files" class="chips"></div>
+          <label>Số năm <input id="ef-years" type="number" step="any" min="1" value="5"></label>
+          <label>rf/năm <input id="ef-rf" type="number" step="any" value="0"></label>
+          <button type="submit">Tính</button></form>
+        <div id="ef-out"></div>
+      </div>
+    </section>
+
+    <section id="verify-sec" class="sec">
+      <div class="sec-head"><h2>Kiểm chứng với paper gốc</h2><p>Mỗi dòng có một test tự động; test đỏ thì app không được coi là đúng.</p></div>
+      <div class="card"><div id="verify"></div></div>
+    </section>
+
+    <section id="library" class="sec">
+      <div class="sec-head"><h2>Thư viện method</h2><p>Xếp theo độ mạnh bằng chứng công khai. A = nhiều paper độc lập, ngoài mẫu, sau phí; C = yếu hoặc tranh cãi.</p></div>
+      <div id="lab"><p class="empty">Đang nạp…</p></div>
+    </section>
+  </main>
+</div>
+<script src="/static/js/lab.js"></script>
+</body>
+</html>

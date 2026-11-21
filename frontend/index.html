@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <script>
+    // Settings live on the server so every browser (Arc, Chrome, the app's own pane) opens the same setup.
+    // Pull them into localStorage before anything reads it; mirror every bf.* write back (debounced).
+    (function () {
+      try {
+        const x = new XMLHttpRequest();
+        x.open("GET", "/api/ui-state", false);
+        x.send();
+        const st = x.status === 200 ? JSON.parse(x.responseText || "{}") : {};
+        for (const k in st) localStorage.setItem(k, st[k]);
+      } catch (e) { /* server or storage unavailable: browser-local settings only */ }
+      let timer = null;
+      const push = () => {
+        const st = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k.startsWith("bf.")) st[k] = localStorage.getItem(k);
+        }
+        fetch("/api/ui-state", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(st), keepalive: true }).catch(() => {});
+      };
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) {
+        set.call(this, k, v);
+        if (this === window.localStorage && String(k).startsWith("bf.")) { clearTimeout(timer); timer = setTimeout(push, 300); }
+      };
+    })();
+  </script>
+  <script>
+    // Apply the saved theme before first paint (no light flash in dark mode)
+    try { if (localStorage.getItem("bf.theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Backtest Factory</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+  <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs/loader.min.js"></script>
+</head>
+<body>
+  <header class="appbar">
+    <button id="btn-toggle-code" class="btn btn-icon btn-ghost" type="button" aria-controls="pane-code" aria-expanded="true"
+            title="Show / hide strategy code (⌘B)" aria-label="Toggle strategy code"><i class="ph ph-sidebar-simple"></i></button>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">BF</span>
+      <span class="brand-name">Backtest Factory</span>
+    </div>
+    <a class="btn btn-ghost btn-small" href="/orderflow" title="Footprint, volume profile, big trades">Order Flow</a>
+    <a class="btn btn-ghost btn-small" href="/gacha" title="Bốc ngẫu nhiên strategy để giữ hoặc bỏ">Gacha</a>
+
+    <div class="toolbar" role="group" aria-label="Data">
+      <label class="field field-data">
+        <span class="field-label">Data</span>
+        <select id="select-dataset"></select>
+      </label>
+      <div class="compare-data" id="compare-data">
+        <button id="btn-add-data" class="btn btn-ghost btn-small" type="button" title="Run the same test on more data"><i class="ph ph-plus"></i>Compare</button>
+        <select id="select-add-data" hidden aria-label="Add data to compare"></select>
+      </div>
+      <label class="field field-tf">
+        <span class="field-label">Timeframe</span>
+        <select id="select-timeframe"></select>
+      </label>
+      <div class="field field-date" role="group" aria-label="Date range">
+        <span class="field-label">Dates</span>
+        <input type="date" id="input-start" aria-label="From">
+        <span class="range-sep" aria-hidden="true">→</span>
+        <input type="date" id="input-end" aria-label="To">
+      </div>
+      <label class="field field-oos" title="Report the last N% of bars separately as out-of-sample (0 = off)">
+        <span class="field-label">OOS %</span>
+        <input type="number" id="input-oos" min="0" max="90" step="5" value="0">
+      </label>
+    </div>
+
+    <div class="appbar-actions">
+      <input type="text" id="input-label" class="input run-label" placeholder="Run label" maxlength="80" aria-label="Run label">
+      <button id="btn-theme" class="btn btn-ghost btn-icon" type="button" title="Dark mode" aria-label="Toggle dark mode"><i class="ph ph-moon"></i></button>
+      <button id="btn-properties" class="btn btn-ghost" type="button"><i class="ph ph-sliders-horizontal"></i>Properties</button>
+      <button id="btn-run" class="btn btn-primary" type="button">Run Backtest <span class="shortcut-pill">⌘↵</span></button>
+    </div>
+  </header>
+
+  <nav class="line" id="line" aria-label="Quy trình">
+    <button class="st" data-step="1" type="button"><b>1</b>Nguyên liệu</button>
+    <button class="st" data-step="2" type="button"><b>2</b>Chạy</button>
+    <button class="st" data-step="3" type="button"><b>3</b>Kiểm định</button>
+    <button class="st" data-step="4" type="button"><b>4</b>Phán quyết</button>
+    <button class="st" data-step="5" type="button"><b>5</b>Triển khai</button>
+    <i class="line-fill" aria-hidden="true"></i>
+    <p class="slogan">“Làm biết bao nhiêu là đủ”</p>
+  </nav>
+  <div class="stepper" role="group" aria-label="Điều hướng bước">
+    <button id="step-back" class="btn btn-secondary step-btn" type="button" hidden aria-label="Bước trước (⌥←)"><i class="ph ph-arrow-left"></i></button>
+    <p id="step-hint" class="step-hint"></p>
+    <button id="step-next" class="btn btn-primary step-btn" type="button" title="⌥→"><span>Chạy backtest</span><i class="ph ph-arrow-right"></i></button>
+  </div>
+
+  <div class="workspace">
+    <section class="pane-left" id="pane-code" aria-label="Strategy">
+      <div class="pane-header">
+        <h2 class="pane-title">Strategy</h2>
+        <div class="pane-actions">
+          <select id="select-template" class="select-compact" aria-label="Template"></select>
+          <button id="btn-save-strategy" class="btn btn-ghost btn-icon" type="button" title="Save strategy"><i class="ph ph-floppy-disk"></i></button>
+          <button id="btn-delete-strategy" class="btn btn-ghost btn-icon" type="button" title="Delete saved strategy" hidden><i class="ph ph-trash"></i></button>
+        </div>
+      </div>
+      <div class="editor-container">
+        <div id="editor"></div>
+      </div>
+      <div class="pane-footer">
+        <span id="status-message" class="status">Ready</span>
+        <span class="hint">⌘↵ to run</span>
+      </div>
+    </section>
+
+
+    <section class="pane-right" aria-label="Results">
+      <div id="warnings-banner" class="warnings-banner" hidden></div>
+
+      <div class="kpis" id="kpis">
+        <div class="kpi kpi-hero">
+          <svg id="kpi-spark" class="kpi-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <span class="kpi-label">Net return</span>
+          <span id="metric-total-return" class="metric-value">--</span>
+          <p id="hero-sentence" class="hero-sentence">Chạy backtest để xem kết quả.</p>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Buy &amp; hold</span>
+          <span id="metric-benchmark" class="metric-value">--</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Sharpe</span>
+          <span id="metric-sharpe" class="metric-value">--</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Max drawdown</span>
+          <span id="metric-max-dd" class="metric-value">--</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Win rate</span>
+          <span id="metric-win-rate" class="metric-value">--</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Profit factor</span>
+          <span id="metric-profit-factor" class="metric-value">--</span>
+        </div>
+      </div>
+
+      <div id="multi-results" class="multi-results" hidden></div>
+
+      <nav class="tabs-bar" role="tablist">
+        <button class="tab-btn active" data-tab="tab-price"><i class="ph ph-chart-line"></i>Chart</button>
+        <button class="tab-btn" data-tab="tab-equity"><i class="ph ph-trend-up"></i>Equity</button>
+        <button class="tab-btn" data-tab="tab-summary"><i class="ph ph-list-checks"></i>Summary</button>
+        <button class="tab-btn" data-tab="tab-trades"><i class="ph ph-arrows-left-right"></i>Trades</button>
+        <button class="tab-btn" data-tab="tab-verdict"><i class="ph ph-seal-check"></i>Kết luận</button>
+          <button class="tab-btn" data-tab="tab-analytics"><i class="ph ph-chart-bar"></i>Analytics</button>
+          <button class="tab-btn" data-tab="tab-montecarlo"><i class="ph ph-dice-five"></i>Monte Carlo</button>
+        <button class="tab-btn" data-tab="tab-optimize"><i class="ph ph-sliders"></i>Optimize</button>
+        <button class="tab-btn" data-tab="tab-portfolio"><i class="ph ph-stack"></i>Portfolio</button>
+        <button class="tab-btn" data-tab="tab-runs"><i class="ph ph-clock-counter-clockwise"></i>Runs</button>
+        <details class="event-menu">
+          <summary id="event-summary" title="Event release days the backtest trades on">Event days</summary>
+          <div class="event-days" id="event-days">
+            <p class="event-days-label">Trade on the release days of: (click to skip)</p>
+          </div>
+        </details>
+        <button id="btn-report" class="btn btn-ghost btn-small tabs-end" type="button" title="Download a PDF report with the results only (no strategy code or parameters)"><i class="ph ph-file-pdf"></i>Report</button>
+        <button id="btn-notes" class="notes-chip" type="button" hidden title="Show data notes"><i class="ph ph-info"></i><span></span></button>
+      </nav>
+
+      <div class="chart-area">
+        <div id="tab-price" class="tab-content active">
+          <div class="replay-bar">
+            <button id="rp-start" class="btn btn-small" type="button" title="Start replay from the first bar"><i class="ph ph-clock-counter-clockwise"></i>Replay</button>
+            <div class="btn-group">
+              <button id="rp-back" class="btn btn-icon" type="button" title="Previous bar (←)" aria-label="Previous bar" disabled><i class="ph ph-caret-left"></i></button>
+              <button id="rp-play" class="btn btn-icon" type="button" title="Play / pause (space)" aria-label="Play" disabled>▶</button>
+              <button id="rp-next" class="btn btn-icon" type="button" title="Next bar (→)" aria-label="Next bar" disabled><i class="ph ph-caret-right"></i></button>
+            </div>
+            <select id="rp-speed" class="select-compact" title="Bars per second" aria-label="Replay speed">
+              <option value="1000">1 bar/s</option><option value="250" selected>4 bars/s</option>
+              <option value="100">10 bars/s</option><option value="20">50 bars/s</option>
+            </select>
+            <input id="rp-seek" type="range" min="0" max="0" value="0" disabled aria-label="Replay position">
+            <span id="rp-pos" class="mono-muted"></span>
+            <button id="rp-exit" class="btn btn-small" type="button" disabled>Exit</button>
+          </div>
+          <div id="price-chart-container" class="chart"></div>
+        </div>
+
+        <div id="tab-equity" class="tab-content">
+          <div id="equity-chart-container" class="chart"></div>
+        </div>
+
+        <div id="tab-summary" class="tab-content">
+          <div class="trades-container">
+            <div id="confidence-box"></div>
+            <div id="oos-box"></div>
+            <div id="checks-box" class="checks-box"></div>
+            <div id="yearly-box"></div>
+            <div id="summary-ml"></div>
+            <table class="trades-table summary-table">
+              <thead><tr><th>Metric</th><th>All</th><th>Long</th><th>Short</th></tr></thead>
+              <tbody id="summary-tbody">
+                <tr><td colspan="4" class="empty-cell">Run a backtest to see the report.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tab-trades" class="tab-content">
+          <div class="trades-container">
+            <table class="trades-table">
+              <thead>
+                <tr>
+                  <th>#</th><th>Side</th><th>Entry time</th><th>Entry</th><th>Exit time</th><th>Exit</th>
+                  <th>Qty</th><th>Reason</th><th>Bars</th><th>Net P&amp;L</th><th>MAE</th><th>MFE</th>
+                </tr>
+              </thead>
+              <tbody id="trades-tbody">
+                <tr><td colspan="12" class="empty-cell">Run a backtest to list its trades.</td></tr>
+              </tbody>
+            </table>
+            <details id="entry-log" class="entry-log" hidden>
+              <summary id="entry-log-summary">Refused entries</summary>
+              <table class="trades-table">
+                <thead><tr><th>Time</th><th>Wanted</th><th>Why the engine did not enter</th></tr></thead>
+                <tbody id="entry-log-tbody"></tbody>
+              </table>
+            </details>
+            <section class="ml-panel"><div class="ml-head"><h3>Học máy trên danh sách lệnh</h3><button class="btn-small" id="btn-trades-ml" type="button">Phân tích bằng 8 phương pháp</button></div>
+              <p class="text-muted">Meta-labeling (López de Prado 2018): bối cảnh lúc vào lệnh có báo trước lệnh thắng không? Học trên 70% lệnh đầu, kiểm trên 30% lệnh cuối.</p>
+              <div id="trades-ml"></div></section>
+          </div>
+        </div>
+
+        <div id="tab-montecarlo" class="tab-content">
+          <div class="split">
+            <aside class="side">
+              <div class="side-section">
+                <h3 class="side-title">Monte Carlo</h3>
+                <label class="field">
+                  <span class="field-label">Method</span>
+                  <select id="mc-method">
+                    <optgroup label="Trade resampling">
+                      <option value="trade_shuffle">Shuffle trade order</option>
+                      <option value="trade_bootstrap">Bootstrap trades</option>
+                    </optgroup>
+                    <optgroup label="Synthetic markets (re-run strategy)">
+                      <option value="random_walk">Simple random walk (±1)</option>
+                      <option value="normal_random_walk">Normal random walk</option>
+                      <option value="brownian">Brownian motion</option>
+                      <option value="gbm">Geometric Brownian motion</option>
+                      <option value="block_bootstrap" selected>Block bootstrap (real returns, recommended)</option>
+                      <option value="garch_fhs">GJR-GARCH + filtered historical simulation (real tails and volatility clustering)</option>
+                    </optgroup>
+                  </select>
+                </label>
+                <div class="field-row">
+                  <label class="field"><span class="field-label">Simulations</span><input type="number" id="mc-sims" value="200" min="10" max="2000" step="10"></label>
+                  <label class="field"><span class="field-label">Seed</span><input type="number" id="mc-seed" value="42" step="1"></label>
+                </div>
+                <label class="field"><span class="field-label">Ruin at drawdown (%)</span><input type="number" id="mc-ruin" value="50" min="1" max="100"></label>
+                <button id="btn-mc" class="btn btn-primary btn-block" type="button">Run Monte Carlo</button>
+                <label class="check" title="Trade resampling and prop firm: simulate the average profit left after correcting for the trials made on this strategy and data. Synthetic markets are not affected."><input type="checkbox" id="mc-haircut"> Edge after haircut (remove search luck)</label>
+                <div id="mc-summary" class="result-box text-muted">Pick a method and run.</div>
+              </div>
+
+              <div class="side-section">
+                <h3 class="side-title">Prop firm evaluation</h3>
+                <p class="hint">Apex 50K end-of-day rules by default.</p>
+                <div class="field-row">
+                  <label class="field"><span class="field-label">Start balance</span><input type="number" id="pf-start" value="50000" step="any"></label>
+                  <label class="field"><span class="field-label">Profit target</span><input type="number" id="pf-target" value="3000" step="any"></label>
+                </div>
+                <div class="field-row">
+                  <label class="field"><span class="field-label">EOD trailing DD</span><input type="number" id="pf-dd" value="2000" step="any"></label>
+                  <label class="field"><span class="field-label">Daily loss limit</span><input type="number" id="pf-dll" value="1000" step="any" placeholder="off"></label>
+                </div>
+                <div class="field-row">
+                  <label class="field"><span class="field-label">Max days</span><input type="number" id="pf-days" value="60" step="1"></label>
+                  <label class="field"><span class="field-label">Contracts to test</span><input type="text" id="pf-contracts" value="0.1, 0.2, 0.5, 1"></label>
+                </div>
+                <p class="hint">Multiples of the backtest's per-contract P&amp;L. 0.1 equals one micro.</p>
+                <button id="btn-pf" class="btn btn-secondary btn-block" type="button">Run prop firm simulation</button>
+                <div id="pf-summary" class="result-box"></div>
+              </div>
+
+              <div class="side-section">
+                <h3 class="side-title">Prop scan (many plans at once)</h3>
+                <p class="hint">Published evaluation rules, checked 2026-10-20. Uses Contracts to test and Simulations above.</p>
+                <div id="pscan-plans" class="pscan-plans"></div>
+                <button id="btn-pscan" class="btn btn-secondary btn-block" type="button">Run prop scan</button>
+              </div>
+            </aside>
+            <div class="results">
+              <div id="pscan-box" class="trades-container pscan-box" hidden></div>
+              <div id="mc-chart-container" class="chart"></div>
+              <div id="mc-fit-plot" class="chart chart-short" hidden></div>
+              <div id="mc-ml" class="mc-ml"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-optimize" class="tab-content">
+          <div class="split">
+            <aside class="side">
+              <div class="side-section">
+                <label class="field">
+                  <span class="field-label">Mode</span>
+                  <select id="opt-mode">
+                    <option value="walkforward">Walk-forward optimization</option>
+                    <option value="grid">Grid optimization (full range)</option>
+                    <option value="sensitivity">Sensitivity (±2 steps, harsher execution)</option>
+                    <option value="news">News filter search (which release days to skip)</option>
+                    <option value="stoptarget">Stop / target grid (Properties SL × TP heatmap)</option>
+                    <option value="signallab">Signal lab (fast signals: tradable or only informational)</option>
+                    <option value="overlay">Execution overlay (time each order with a fast signal)</option>
+                    <option value="robustness">Robustness scorecard (current parameters, PASS / FAIL)</option>
+                    <option value="multiasset">Multi-asset plateau (same grid on every compared file)</option>
+                    <option value="wfm">Walk-forward matrix (every runs × OOS % pair)</option>
+                    <option value="stress">Stress test (costs, parameters, skipped trades, random rivals, top winners)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="side-section">
+                <div class="side-head">
+                  <h3 class="side-title">Parameters</h3>
+                  <button id="btn-opt-load" class="btn btn-small" type="button">Load from code</button>
+                </div>
+                <table class="opt-table">
+                  <thead><tr><th>Name</th><th>Start</th><th>Stop</th><th>Step</th></tr></thead>
+                  <tbody id="opt-params-tbody"><tr><td colspan="4" class="text-muted">Load parameters from the strategy.</td></tr></tbody>
+                </table>
+                <p class="hint">Suggested ranges span about ±50%. An empty step keeps a value fixed.
+                  <span id="opt-combo-count" class="hint"></span></p>
+                <div class="field-row">
+                  <label class="field">
+                    <span class="field-label">Fitness</span>
+                    <select id="opt-fitness">
+                      <option value="profit_factor">Profit factor</option>
+                      <option value="robust_sharpe">Robust Sharpe (2× costs + plateau, grid only)</option>
+                      <option value="net_profit">Net profit</option>
+                      <option value="sharpe_ratio">Sharpe ratio</option>
+                      <option value="return_over_drawdown">Net profit / max DD</option>
+                      <option value="psr_pct">Probabilistic Sharpe</option>
+                      <option value="custom">Custom formula…</option>
+                    </select>
+                  </label>
+                  <label class="field"><span class="field-label">Min IS trades</span><input type="number" id="opt-min-trades" value="30" min="0"></label>
+                </div>
+                <label class="field custom-only">
+                  <span class="field-label">Custom fitness (metrics, + − × ÷ **, min max abs sqrt log exp, a if c else b)</span>
+                  <input type="text" id="opt-custom" placeholder="net_profit / max(max_drawdown, 1) * min(1, total_trades / 100)" spellcheck="false">
+                  <span class="hint" id="opt-custom-hint">Higher ranks first. A missing metric or a division by zero ranks the row last.</span>
+                </label>
+                <label class="field holdout-field">
+                  <span class="field-label">Holdout kept out of ranking (% of data at the end)</span>
+                  <input type="number" id="opt-holdout" value="30" min="0" max="90" step="5">
+                </label>
+                <label class="field grid-only">
+                  <span class="field-label">Random sample (combinations, empty = full grid)</span>
+                  <input type="number" id="opt-max-evals" min="1" step="100" placeholder="full grid">
+                </label>
+                <label class="field sens-only">
+                  <span class="field-label">Steps each side of the current value</span>
+                  <select id="opt-sens-n"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select>
+                </label>
+              </div>
+
+              <div class="side-section fa-only">
+                <h3 class="side-title">Fast alphas</h3>
+                <label class="field">
+                  <span class="field-label">Fine timeframe (signal lab bars / overlay execution bars)</span>
+                  <select id="fa-tf"><option value="1m">1m</option><option value="2m">2m</option><option value="3m">3m</option><option value="5m">5m</option></select>
+                </label>
+                <p class="hint" id="fa-hint"></p>
+              </div>
+
+              <div class="side-section rb-only">
+                <h3 class="side-title">Robustness scorecard</h3>
+                <label class="field">
+                  <span class="field-label">Lockbox from (empty = no lockbox)</span>
+                  <input type="date" id="rb-lockbox">
+                </label>
+                <p class="hint">Uses the code's current parameters. Tests run on the data before the lockbox date:
+                  costs to break-even, bar boundaries shifted by ¼–¾ bar, 30 runs with noise of 0.1 × ATR on every price,
+                  100 runs with the same trades at random times. Then one look at the lockbox; every look is counted.</p>
+              </div>
+
+              <div class="side-section ma-only">
+                <h3 class="side-title">Multi-asset plateau</h3>
+                <p class="hint" id="ma-files"></p>
+                <label class="field">
+                  <span class="field-label">Plateau: every neighbour keeps ≥ this share of the best cell</span>
+                  <input type="number" id="ma-frac" value="70" min="10" max="100" step="5">
+                </label>
+                <p class="hint">Runs the grid on the main file and every compared file over their common dates. Each cell is
+                  scored by its worst asset. Parameters in price points are not comparable across markets: use ATR or %.</p>
+              </div>
+
+              <div class="side-section st-only">
+                <h3 class="side-title">Stop / target grid</h3>
+                <label class="field">
+                  <span class="field-label">Measure stop / target on</span>
+                  <select id="st-basis">
+                    <option value="points">Points (price points)</option>
+                    <option value="price">% of entry price</option>
+                    <option value="capital">% of initial capital ($ per entry)</option>
+                    <option value="atr">ATR multiples (volatility units)</option>
+                  </select>
+                </label>
+                <p class="hint" id="st-units">Same entries; every stop loss × take profit pair. 0 = off.</p>
+                <table class="opt-table">
+                  <thead><tr><th></th><th>Start</th><th>Stop</th><th>Step</th></tr></thead>
+                  <tbody>
+                    <tr><td>Stop loss</td><td><input type="number" id="st-sl-start" value="0" min="0" step="any"></td>
+                      <td><input type="number" id="st-sl-stop" value="50" min="0" step="any"></td><td><input type="number" id="st-sl-step" value="10" min="0" step="any"></td></tr>
+                    <tr><td>Take profit</td><td><input type="number" id="st-tp-start" value="0" min="0" step="any"></td>
+                      <td><input type="number" id="st-tp-stop" value="100" min="0" step="any"></td><td><input type="number" id="st-tp-step" value="20" min="0" step="any"></td></tr>
+                  </tbody>
+                </table>
+                <p class="hint" id="st-count"></p>
+              </div>
+
+              <div class="side-section wfm-only">
+                <h3 class="side-title">Walk-forward matrix</h3>
+                <div class="field-row">
+                  <label class="field"><span class="field-label">OOS runs (rows)</span><input type="text" id="wfm-runs" value="4, 6, 8, 10"></label>
+                  <label class="field"><span class="field-label">OOS % of each window (columns)</span><input type="text" id="wfm-oos" value="10, 15, 20, 25, 30"></label>
+                </div>
+                <p class="hint">Each cell is a full rolling walk-forward over the same dates, judged by the robustness criteria below. Robust = a 3 × 3 block of neighbouring cells with at least 7 passes and at least half of all cells passing; use the block's centre, not the best cell.</p>
+              </div>
+
+              <div class="side-section stress-only">
+                <h3 class="side-title">Stress test</h3>
+                <div class="field-row">
+                  <label class="field"><span class="field-label">Monte Carlo runs</span><input type="number" id="st-sims" value="200" min="10" max="2000"></label>
+                  <label class="field"><span class="field-label">Costs up to ×</span><input type="number" id="st-cost" value="2" min="1" max="10" step="0.5"></label>
+                </div>
+                <div class="field-row">
+                  <label class="field"><span class="field-label">Parameter nudge ±%</span><input type="number" id="st-jitter" value="10" min="0" max="50"></label>
+                  <label class="field"><span class="field-label">Skip each trade %</span><input type="number" id="st-skip" value="5" min="0" max="50"></label>
+                </div>
+                <div class="field-row">
+                  <label class="field"><span class="field-label">Random rivals N (empty = trials so far)</span><input type="number" id="st-nrandom" min="1" placeholder="auto"></label>
+                  <label class="field"><span class="field-label">Random rival runs</span><input type="number" id="st-reps" value="300" min="50" max="5000" step="50"></label>
+                </div>
+              </div>
+
+              <div class="side-section wfo-only">
+<div class="wfo-win">
+                <h3 class="side-title">Walk-forward windows</h3>
+                <div class="field-row">
+                  <label class="field"><span class="field-label">In-sample days</span><input type="number" id="opt-is-days" value="365" min="7"></label>
+                  <label class="field"><span class="field-label">Out-of-sample days</span><input type="number" id="opt-oos-days" value="91" min="1"></label>
+                </div>
+                <label class="check"><input type="checkbox" id="opt-anchored"> Anchored (in-sample grows from the start)</label>
+                </div>
+
+                <h3 class="side-title">Robustness criteria</h3>
+                <p class="hint">Fix these before running. Leave one empty to disable it.</p>
+                <div class="criteria">
+                  <label><span>Avg OOS net profit &gt;</span><input type="number" data-crit="min_avg_oos_net_profit" value="0" step="any"></label>
+                  <label><span>Avg OOS profit factor ≥</span><input type="number" data-crit="min_avg_oos_profit_factor" value="1.1" step="any"></label>
+                  <label><span>Profitable OOS runs % ≥</span><input type="number" data-crit="min_profitable_runs_pct" value="60" step="any"></label>
+                  <label><span>Single run % of profit ≤</span><input type="number" data-crit="max_single_run_profit_pct" value="50" step="any"></label>
+                  <label><span>Trades per OOS run ≥</span><input type="number" data-crit="min_trades_per_oos_run" value="30" step="1"></label>
+                  <label><span>WF efficiency % ≥</span><input type="number" data-crit="min_wfe_pct" value="50" step="any"></label>
+                  <label><span>Worst OOS drawdown % ≤</span><input type="number" data-crit="max_oos_drawdown_pct" value="40" step="any" placeholder="off"></label>
+                </div>
+              </div>
+
+              <div class="side-section side-footer">
+                <button id="btn-opt" class="btn btn-primary btn-block" type="button">Run optimization</button>
+              </div>
+            </aside>
+            <div class="results">
+              <div id="opt-summary" class="result-box text-muted">Uses the data, timeframe, dates and Properties above.</div>
+              <div id="opt-chart-container" class="chart chart-short"></div>
+              <div id="opt-heat" class="opt-3d" hidden>
+                <div class="opt-3d-bar">
+                  <label>Show <select id="st-metric">
+                    <option value="metrics.net_profit">In-sample net profit</option>
+                    <option value="holdout.net_profit">Holdout net profit</option>
+                    <option value="metrics.profit_factor">In-sample profit factor</option>
+                    <option value="holdout.profit_factor">Holdout profit factor</option>
+                    <option value="metrics.sharpe_ratio">In-sample Sharpe</option>
+                    <option value="metrics.win_rate_pct">In-sample win %</option>
+                    <option value="metrics.max_drawdown_pct">In-sample max DD %</option>
+                    <option value="metrics.total_trades">In-sample trades</option>
+                  </select></label>
+                </div>
+                <div id="opt-heat-plot" class="opt-3d-plot"></div>
+                <p id="st-note" class="hint"></p>
+              </div>
+              <div id="ma-heat" class="opt-3d" hidden>
+                <div class="opt-3d-bar">
+                  <label>X <select id="ma-x"></select></label>
+                  <label>Y <select id="ma-y"></select></label>
+                  <label>Show <select id="ma-z"></select></label>
+                </div>
+                <div id="ma-heat-plot" class="opt-3d-plot"></div>
+                <p id="ma-note" class="hint"></p>
+              </div>
+              <div id="opt-3d" class="opt-3d" hidden>
+                <div class="opt-3d-bar">
+                  <label>X <select id="o3-x"></select></label>
+                  <label>Y <select id="o3-y"></select></label>
+                  <label>Z <select id="o3-z"></select></label>
+                  <label>Color <select id="o3-c"></select></label>
+                  <label>View <select id="o3-mode"><option value="surface">Surface</option><option value="points">Points</option></select></label>
+                  <label class="check"><input type="checkbox" id="o3-q" checked> Qualified only</label>
+                </div>
+                <div id="opt-3d-plot" class="opt-3d-plot"></div>
+                <p id="o3-note" class="hint"></p>
+              </div>
+              <div class="trades-container">
+                <table class="trades-table">
+                  <thead id="opt-results-head"></thead>
+                  <tbody id="opt-results-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-portfolio" class="tab-content">
+          <div class="trades-container">
+            <div class="portfolio-head">
+              <label class="field"><span class="field-label">Account capital</span><input type="number" id="pf-capital" min="1" step="1000"></label>
+              <label class="field"><span class="field-label">Weighting</span><select id="pf-weighting">
+                <option value="as_backtested">As backtested</option><option value="inverse_vol">Inverse volatility</option><option value="risk_parity">Risk parity</option></select></label>
+              <label class="field"><span class="field-label">Rebalance</span><select id="pf-rebalance">
+                <option value="weekly">Weekly</option><option value="monthly" selected>Monthly</option><option value="quarterly">Quarterly</option></select></label>
+              <label class="field"><span class="field-label">Lookback days</span><input type="number" id="pf-lookback" value="60" min="10" max="1000"></label>
+              <label class="field"><span class="field-label">Vol target %/yr (0 off)</span><input type="number" id="pf-vol" value="0" min="0" step="1"></label>
+              <label class="field"><span class="field-label">Max size × each</span><input type="number" id="pf-max" value="3" min="0.1" step="0.5"></label>
+              <label class="field"><span class="field-label">Max total × (0 off)</span><input type="number" id="pf-gross" value="0" min="0" step="0.5"></label>
+              <button id="btn-portfolio" class="btn btn-primary btn-small" type="button">Build portfolio</button>
+              <span class="hint">Combines the datasets of the last run (add them with <b>+ Compare</b>), or the runs ticked in <b>Runs → Combine selected</b> (different strategies). Size multiples use completed days only and apply
+                from the day after each rebalance; P&amp;L is scaled linearly (no rounding to whole contracts). Margin between symbols is not modelled.</span>
+            </div>
+            <div id="portfolio-summary" class="result-box text-muted">Run a backtest with two or more datasets, then build the portfolio.</div>
+            <div id="portfolio-chart" class="chart chart-short"></div>
+            <div id="portfolio-tables"></div>
+          </div>
+        </div>
+
+        <div id="tab-verdict" class="tab-content">
+          <div class="results" id="verdict-body"><p class="an-empty">Chạy backtest để xem kết luận.</p></div>
+        </div>
+
+        <div id="tab-analytics" class="tab-content">
+          <div class="results" id="analytics-body"><p class="an-empty">Run a backtest to see analytics.</p></div>
+        </div>
+
+        <div id="tab-runs" class="tab-content">
+          <div class="results">
+            <div class="runs-bar">
+              <button id="btn-runs-refresh" class="btn btn-small" type="button"><i class="ph ph-arrows-clockwise"></i>Refresh</button>
+              <button id="btn-runs-delete" class="btn btn-small" type="button" disabled><i class="ph ph-trash"></i>Delete selected</button>
+              <button id="btn-runs-compare" class="btn btn-primary btn-small" type="button" disabled>Compare 2 selected</button>
+              <button id="btn-runs-combine" class="btn btn-small" type="button" disabled title="Combine the selected runs into one account: correlation, drawdown, weighting (Portfolio tab)"><i class="ph ph-stack"></i>Combine selected</button>
+              <span class="hint">Same inputs give the same run id and identical numbers. Change one thing at a time.</span>
+            </div>
+            <div id="compare-summary" class="result-box" hidden></div>
+            <div id="compare-chart-container" class="chart chart-short" hidden></div>
+            <div class="trades-container">
+              <table class="trades-table">
+                <thead id="runs-head"></thead>
+                <tbody id="runs-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <aside class="pane-check" id="pane-check" aria-label="Kiểm định">
+      <div class="pc-label">03 · Trạm kiểm định</div>
+      <div id="pc-stations"><p class="pc-empty">Chưa chạy.</p></div>
+      <div class="stamp" id="pc-stamp" hidden>
+        <div class="pc-label">04 · Phán quyết</div>
+        <div class="stamp-big" id="pc-verdict"></div>
+        <p class="stamp-note" id="pc-note"></p>
+        <button class="btn btn-secondary btn-small" type="button" id="pc-open">Xem bằng chứng</button>
+      </div>
+    </aside>
+  </div>
+
+  <dialog id="properties-dialog" class="props-dialog">
+    <form method="dialog" id="properties-form">
+      <div class="props-header">
+        <h2>Strategy properties</h2>
+        <button value="cancel" class="btn btn-icon" type="submit" aria-label="Close"><i class="ph ph-x"></i></button>
+      </div>
+
+      <div class="props-body">
+        <fieldset>
+          <legend>Contract</legend>
+          <label class="field">
+            <span class="field-label">Instrument preset</span>
+            <select name="instrument" id="select-instrument" data-skip="1">
+              <option value="">Custom / spot</option>
+            </select>
+          </label>
+          <label class="field"><span class="field-label">Point value ($ per 1.0 move)</span><input type="number" name="point_value" value="1" step="any" min="0.000001"></label>
+          <label class="field"><span class="field-label">Tick size</span><input type="number" name="tick_size" value="0.01" step="any" min="0.00000001"></label>
+          <label class="field"><span class="field-label">Min avg trade per contract ($)</span><input type="number" name="min_avg_trade" value="" step="any" min="0" data-optional="1" placeholder="off"></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Capital &amp; sizing</legend>
+          <label class="field"><span class="field-label">Initial capital</span><input type="number" name="initial_capital" value="10000" step="any" min="100"></label>
+          <label class="field"><span class="field-label">Risk-free rate (% per year)</span><input type="number" name="risk_free_rate" value="2" step="any" min="0" data-scale="0.01"></label>
+          <label class="field"><span class="field-label">Order size</span><input type="number" name="order_size" value="100" step="any" min="0"></label>
+          <label class="field">
+            <span class="field-label">Order size type</span>
+            <select name="order_size_type">
+              <option value="percent_of_equity">% of equity</option>
+              <option value="cash">Cash</option>
+              <option value="fixed">Contracts / units</option>
+            </select>
+          </label>
+          <label class="field"><span class="field-label">Pyramiding (max entries)</span><input type="number" name="pyramiding" value="1" min="1" max="100" step="1"></label>
+          <label class="field">
+            <span class="field-label">Direction</span>
+            <select name="direction">
+              <option value="long_only">Long only</option>
+              <option value="long_short">Long / Short</option>
+              <option value="short_only">Short only</option>
+            </select>
+          </label>
+          <label class="check span-2" title="Futures cannot trade fractions: sizing rounds down and entries under one contract are skipped"><input type="checkbox" name="whole_contracts"> Whole contracts only</label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Costs</legend>
+          <label class="field"><span class="field-label">Commission</span><input type="number" name="commission_value" value="0.05" step="any" min="0"></label>
+          <label class="field">
+            <span class="field-label">Commission type</span>
+            <select name="commission_type">
+              <option value="percent">% of order value</option>
+              <option value="cash_per_order">Cash per order</option>
+              <option value="cash_per_contract">Cash per contract</option>
+            </select>
+          </label>
+          <label class="field"><span class="field-label">Slippage</span><input type="number" name="slippage_value" value="0.02" step="any" min="0"></label>
+          <label class="field">
+            <span class="field-label">Slippage type</span>
+            <select name="slippage_type">
+              <option value="percent">% of price</option>
+              <option value="ticks">Ticks</option>
+              <option value="range">% of previous bar's range</option>
+              <option value="impact">Market impact (coefficient × √size)</option>
+            </select>
+          </label>
+          <label class="field" title="Entries take at most this % of the average volume of the previous 20 bars. Exits always fill and are counted if larger. 0 = off">
+            <span class="field-label">Max % of bar volume</span><input type="number" name="max_volume_pct" value="0" step="any" min="0" max="100"></label>
+          <p class="hint">Market impact: slippage = coefficient × daily σ × √(size / average daily volume), from the previous 20 sessions. Start with 1.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Exits &amp; execution</legend>
+          <label class="field"><span class="field-label">Stop loss (%)</span><input type="number" name="stop_loss_pct" value="0" step="any" min="0"></label>
+          <label class="field"><span class="field-label">Take profit (%)</span><input type="number" name="take_profit_pct" value="0" step="any" min="0"></label>
+          <label class="field"><span class="field-label">Trailing stop (% of price)</span><input type="number" name="trailing_stop_pct" value="0" step="any" min="0"></label>
+          <label class="field"><span class="field-label">SL / TP % measured on</span><select name="stop_basis">
+            <option value="price">Entry price</option>
+            <option value="capital">Initial capital ($ per entry)</option>
+            <option value="points">Points (value = price points, not %)</option>
+            <option value="atr">ATR multiples (value × ATR of the bar before entry)</option>
+          </select></label>
+          <label class="field"><span class="field-label">ATR period (for the ATR basis)</span><input type="number" name="atr_period" value="14" step="1" min="1" max="500"></label>
+          <label class="check span-2"><input type="checkbox" name="process_orders_on_close"> Process orders on bar close</label>
+          <label class="check span-2" title="Resolve SL/TP/trailing on the file's finer bars instead of the OHLC guess"><input type="checkbox" name="bar_magnifier" checked> Bar magnifier (resolve stops on finer bars)</label>
+        </fieldset>
+
+        <fieldset>
+          <legend>News filter (economic releases)</legend>
+          <label class="field"><span class="field-label">Minutes before release</span><input type="number" name="news_before_min" value="0" step="1" min="0"></label>
+          <label class="field"><span class="field-label">Minutes after release</span><input type="number" name="news_after_min" value="0" step="1" min="0"></label>
+          <label class="field span-2"><span class="field-label">Events (empty = all high-impact)</span>
+            <input type="text" name="news_events" placeholder="e.g. cpi, fomc, nonfarm_payrolls"></label>
+          <label class="check span-2"><input type="checkbox" name="news_flatten"> Close open positions when a blackout starts</label>
+          <p class="hint span-2">No new or added positions inside the window; exits still run. 0 and 0 = off. Events:
+            cpi, ppi, fomc, fed_minutes, nonfarm_payrolls, jobless_claims, jolts, ism, retail_sales, gdp,
+            consumer_confidence, consumer_sentiment. Uses Economic_Events*.csv in your data folders (2014 onward;
+            earlier rows with estimated times are skipped).</p>
+        </fieldset>
+
+        <p class="hint">A signal value is the number of entries, capped by pyramiding. A value of 0 disables a stop or target.
+          Without the magnifier, fills inside a bar follow open, nearer extreme, farther extreme, close.</p>
+      </div>
+
+      <div class="props-actions">
+        <button value="cancel" class="btn btn-ghost" type="submit">Cancel</button>
+        <button value="ok" class="btn btn-primary" type="submit">Apply &amp; run</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/js/chart.js"></script>
+  <script src="/static/js/editor.js"></script>
+  <script src="/static/js/analytics.js"></script>
+  <script src="/static/js/verdict.js"></script>  <script src="/static/js/app.js"></script>
+</body>
+</html>
