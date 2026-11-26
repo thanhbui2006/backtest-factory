@@ -1,4 +1,4 @@
-"""Prop-firm evaluation simulator (course lesson 10 / Live 003, Apex 50K EOD rules by default)."""
+"""Prop-firm evaluation simulator (Apex 50K EOD rules by default)."""
 import numpy as np
 import pytest
 

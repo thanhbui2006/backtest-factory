@@ -225,7 +225,7 @@ def calculate_report(
         report.setdefault(k, 0)
     report.setdefault("win_rate_pct", 0.0)
     report.setdefault("profit_factor", None)
-    # Course rule: if the avg trade per contract is below the instrument threshold, the edge may not survive costs.
+    # Rule: if the avg trade per contract is below the instrument threshold, the edge may not survive costs.
     report["min_avg_trade"] = min_avg_trade
     report["avg_trade_threshold_pass"] = (
         None if min_avg_trade is None or not trades else bool(closed["avg_trade_per_contract"] >= min_avg_trade))

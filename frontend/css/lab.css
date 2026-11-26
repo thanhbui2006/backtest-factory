@@ -256,3 +256,12 @@ body { background: radial-gradient(ellipse at 50% -20%, #18181f 0%, transparent 
 .top { background: var(--bg); }
 .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; vertical-align:middle; }
 #ml-imp .hb { grid-template-columns:150px 1fr 120px; }
+.rail details.archive { margin-top:10px; } .rail details.archive summary { cursor:pointer; font:600 10px var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--faint); padding:10px 12px 4px; list-style:none; }
+.rail details.archive summary::before { content:"▸ "; } .rail details.archive[open] summary::before { content:"▾ "; }
+.progress { height:6px; border-radius:3px; background:var(--soft); overflow:hidden; margin-top:10px; } .progress i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+@media (max-width: 900px) { .shell { grid-template-columns:minmax(0,1fr) !important; } }
+.steps8 { display:flex; flex-wrap:wrap; gap:6px; list-style:none; padding:0; margin:0 0 14px; }
+.steps8 li { display:flex; gap:6px; align-items:center; padding:6px 10px; border:1px solid var(--line); border-radius:999px; font-size:12.5px; color:var(--dim); }
+.steps8 li b { font:600 11px var(--mono); width:18px; height:18px; display:grid; place-items:center; border-radius:50%; background:var(--soft); }
+.steps8 li.done { color:var(--pos); border-color:var(--pos); } .steps8 li.done b { background:var(--pos); color:var(--card); }
+.steps8 li.fail { color:var(--neg); border-color:var(--neg); }

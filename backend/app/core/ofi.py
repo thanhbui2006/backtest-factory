@@ -7,7 +7,7 @@ Per BBO change n (CKS eq. for e_n):
     e_n = 1{Pb_n >= Pb_{n-1}} qb_n - 1{Pb_n <= Pb_{n-1}} qb_{n-1} - 1{Pa_n <= Pa_{n-1}} qa_n + 1{Pa_n >= Pa_{n-1}} qa_{n-1}
 OFI_k = sum of e_n in interval k; dP_k = mid-price change over k in ticks; AD_k = mean of (qb + qa)/2 at BBO updates.
 """
-from typing import Dict, Iterable, Iterator, List, Tuple
+from typing import Dict, Iterable, Iterator, Tuple
 
 F_LAST = 128
 

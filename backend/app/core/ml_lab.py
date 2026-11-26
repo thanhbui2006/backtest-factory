@@ -7,7 +7,7 @@ Sample = one row per instrument per week (the last bar of each calendar week). F
 Label y = (close at the next week's last bar - close now) / sigma_t, sigma_t = std of daily point changes over 63 bars.
 Scores s in [-1, 1] (direction x conviction) are held for the following week."""
 import math
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 import numpy as np
 import pandas as pd

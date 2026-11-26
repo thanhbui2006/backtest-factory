@@ -157,6 +157,21 @@ def _pct(values: List[float]) -> Dict[str, float]:
     return {f"p{p}": round(float(np.percentile(arr, p)), 3) for p in PERCENTILES}
 
 
+def _stop_rule(dds: List[float], real_dd: float, mult: float = 1.5) -> Optional[Dict[str, Any]]:
+    """Live stop level. A common desk rule stops an algorithm when its live MDD reaches 150% of the backtest MDD; the
+    simulated MDDs of the same trades say how often that rule would stop a strategy that still works (false alarm).
+    When that is above 5%, the Monte Carlo 95th percentile is the better stop."""
+    if not dds or real_dd <= 0:
+        return None
+    arr = np.asarray(dds, dtype=float)
+    stop = round(real_dd * mult, 3)
+    fa = float(np.mean(arr > stop) * 100.0)
+    p95 = round(float(np.percentile(arr, 95)), 3)
+    return {"backtest_mdd_pct": round(real_dd, 3), "multiple": mult, "stop_at_pct": stop,
+            "false_alarm_pct": round(fa, 2), "mc_p95_pct": p95, "advice": "mc_p95" if fa > 5.0 else "multiple",
+            "recommended_stop_pct": max(stop, p95) if fa > 5.0 else stop}
+
+
 def _dd_hist(dds: List[float], real: float, bins: int = 30) -> Dict[str, Any]:
     """Distribution of max drawdown % across simulations, with where the real run falls in it."""
     arr = np.asarray(dds, dtype=float)
@@ -288,6 +303,7 @@ def _trade_resampling(base: Dict[str, Any], settings: StrategySettings, method: 
     return {
         "ml": ml,
         "dd_hist": _dd_hist(dds, _max_dd_pct(real_path)),  # closed-trade equity, same basis as the simulations
+        "stop_rule": _stop_rule(dds, _max_dd_pct(real_path)),
         "x_axis": "trade",
         "resampled": "return_on_equity" if compounding else ("pnl (overlapping trades)" if overlap else "pnl"),
         "total_return_pct": _pct(finals),

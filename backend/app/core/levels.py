@@ -1,13 +1,12 @@
 """H5/H6 (docs/preregistration-2026-11-19.md addendum): what each data level keeps, and whether flow predicts.
 Input: the 1-minute CSV from lob_features.py (all levels derived from the same MBO)."""
-import math
 from typing import Any, Dict
 
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from backend.app.core.hypotheses import holm, nw_ols, p_one_sided
+from backend.app.core.hypotheses import nw_ols, p_one_sided
 
 
 def features(df: pd.DataFrame, tick: float) -> pd.DataFrame:

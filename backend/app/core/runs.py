@@ -161,6 +161,36 @@ def sharpe_difference(a_daily, a_capital: float, b_daily, b_capital: float) -> O
     return out
 
 
+def upgrade_check(a_daily, a_capital: float, b_daily, b_capital: float) -> Optional[Dict[str, Any]]:
+    """Should version B (the upgrade) replace version A (the original)? Upgrade procedure:
+    each common day is a race; B passes only if (1) cumulative excess return B - A is positive in total and in the
+    later half (stable, not one lucky stretch), (2) the excess curve's drawdown stays small, and (3) B itself makes
+    money. The excess MDD found here is the stop level for a live side-by-side run: if B falls further behind A
+    than this, stop the comparison."""
+    ra, rb = _day_returns(a_daily, a_capital), _day_returns(b_daily, b_capital)
+    days = sorted(set(ra) & set(rb))
+    if len(days) < 30:
+        return None
+    x = np.array([rb[d] - ra[d] for d in days]) * 100.0  # percentage points per day
+    cum = np.cumsum(x)
+    mdd = float((np.maximum.accumulate(np.concatenate(([0.0], cum)))[1:] - cum).max())
+    half = len(x) // 2
+    diff = x[np.abs(x) > 1e-12]
+    b_ret = float(np.prod([1 + rb[d] for d in days]) - 1) * 100.0
+    total, second = float(cum[-1]), float(x[half:].sum())
+    crit = [
+        {"name": "Excess return B − A positive, overall and in the later half", "pass": total > 0 and second > 0,
+         "detail": f"{total:+.2f} pp total, {second:+.2f} pp in the second half"},
+        {"name": "Drawdown of the excess curve smaller than its gain", "pass": mdd < total,
+         "detail": f"max fall behind A {mdd:.2f} pp vs gain {total:+.2f} pp"},
+        {"name": "B profitable on its own", "pass": b_ret > 0, "detail": f"B return {b_ret:+.2f}% on common days"},
+    ]
+    return {"common_days": len(days), "excess_total_pct": round(total, 4), "excess_second_half_pct": round(second, 4),
+            "excess_mdd_pct": round(mdd, 4), "win_day_pct": round(float((diff > 0).mean() * 100), 2) if len(diff) else None,
+            "b_return_pct": round(b_ret, 4), "excess_curve": np.round(cum, 4).tolist(), "days": days,
+            "criteria": crit, "pass": all(c["pass"] for c in crit)}
+
+
 def compare_runs(a_id: str, b_id: str) -> Dict[str, Any]:
     a, b = load_run(a_id), load_run(b_id)
     changes = []
@@ -202,4 +232,6 @@ def compare_runs(a_id: str, b_id: str) -> Dict[str, Any]:
         "metrics": metrics,
         "sharpe_test": sharpe_difference(a.get("daily"), a["metrics"].get("initial_capital") or 0.0,
                                          b.get("daily"), b["metrics"].get("initial_capital") or 0.0),
+        "upgrade": upgrade_check(a.get("daily"), a["metrics"].get("initial_capital") or 0.0,
+                                 b.get("daily"), b["metrics"].get("initial_capital") or 0.0),
     }

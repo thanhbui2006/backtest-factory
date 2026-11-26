@@ -2,7 +2,6 @@
 from math import comb
 
 import numpy as np
-import pytest
 
 from backend.app.core import cpcv as C
 

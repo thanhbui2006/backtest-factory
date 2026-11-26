@@ -33,8 +33,11 @@ def test_panel_labels_and_purge():
     wf = ml.walk_forward(p)
     P = wf["panel"]
     for f in wf["folds"]:
-        start = pd.Timestamp(f"{f['year']}-01-01")
+        start = P.loc[P["dt"].dt.year == f["year"], "dt"].min()
+        before = P["dt"] < start
         assert f["purged"] >= 1                                   # the last training week reaches into the test year
+        assert f["train"] == int((before & (P["label_end"] < start)).sum())  # no training label reaches the test year
+        assert f["train"] + f["purged"] == int(before.sum())
 
 
 def test_fit_score_sees_only_training_rows_and_bounded():

@@ -533,7 +533,42 @@ def generate_signals(df: pd.DataFrame) -> np.ndarray:
           v === null ? "transparent" : v >= 0 ? `rgba(194,59,51,${Math.abs(v) * 0.35})` : `rgba(30,127,79,${Math.abs(v) * 0.35})`}">${
           v === null ? "–" : v.toFixed(2)}</td>`).join("")}</tr>`).join("")}</tbody></table>
       <p class="hint">Red = symbols lose together (little diversification); green = they offset each other.</p>
+      ${portfolioHealth(d)}
       ${portfolioInsight(d)}`;
+  }
+
+  // Health of each strategy in the book (core/strategy_health.py): Kalman edge now, HMM state, streaks, drawdown
+  function portfolioHealth(d) {
+    const h = d.health;
+    if (!h || h.error || !h.strategies) return "";
+    const f = (v, k = 2) => (v == null || !isFinite(v) ? "–" : Number(v).toFixed(k));
+    const cls = (v) => (v == null ? "" : v >= 0 ? "text-success" : "text-danger");
+    const TAG = { ok: ["Đang chạy tốt", "#1e7f4f"], watch: ["Theo dõi", "#b7791f"], stop: ["Dừng xem lại", "#c23b33"] };
+    const row = (r) => {
+      const k = r.kalman, s = r.streaks, [lab, col] = TAG[r.status];
+      return `<tr><td>${esc(r.name)}</td><td><b style="color:${col}">${lab}</b></td>
+        <td class="${cls(k.now)}" title="khoảng 95%: ${f(k.now_lo, 0)} … ${f(k.now_hi, 0)}">${formatCurrency(k.now)}/ngày (z ${f(k.z)})</td>
+        <td class="${cls(r.recent_z)}">${formatCurrency(r.recent_mean)} vs ${formatCurrency(r.history_mean)} (z ${f(r.recent_z)})</td>
+        <td>${formatCurrency(-r.dd_now)} / ${formatCurrency(-r.dd_max_before)}</td>
+        <td>${f(r.corr_rest)}</td><td>${f(r.risk_share * 100, 0)}%</td>
+        <td>${s.p_value == null ? "–" : `${f(s.p_win_after_win * 100, 0)}% / ${f(s.p_win_after_loss * 100, 0)}%${s.dependent ? " *" : ""}`}</td>
+        <td>${r.hmm ? `${f(r.hmm.p_high_vol_now * 100, 0)}%` : "–"}</td></tr>`;
+    };
+    const bad = h.strategies.filter((r) => r.status !== "ok");
+    const dep = h.strategies.filter((r) => r.streaks.dependent);
+    const hi = h.strategies.filter((r) => r.corr_rest != null && r.corr_rest > 0.5);
+    return `<h4>Sức khỏe từng chiến lược (đang vận hành ra sao)</h4>
+      <table class="trades-table"><thead><tr><th>Chiến lược</th><th>Trạng thái</th><th title="Bộ lọc Kalman: lợi nhuận kỳ vọng mỗi ngày hiện tại, chỉ dùng dữ liệu quá khứ">Lợi thế hiện tại (Kalman)</th>
+        <th>${h.strategies[0].recent_days} ngày gần nhất vs trước đó</th><th>Sụt hiện tại / sụt tệ nhất trước đó</th><th title="tương quan với phần còn lại của danh mục (không tính chính nó)">ρ với phần còn lại</th>
+        <th title="cov(chiến lược, danh mục) / var(danh mục)">Phần rủi ro</th><th title="xích Markov: P(thắng | hôm trước thắng) / P(thắng | hôm trước thua); * = phụ thuộc có ý nghĩa">Thắng sau thắng / sau thua</th>
+        <th title="HMM 2 trạng thái: xác suất đang ở chế độ biến động cao">P(biến động cao)</th></tr></thead>
+        <tbody>${h.strategies.map(row).join("")}</tbody></table>
+      <div class="mc-mean"><b>Ý nghĩa</b><ul>
+        <li>${bad.length ? `${bad.map((r) => `<b>${esc(r.name)}</b> (${TAG[r.status][0].toLowerCase()})`).join(", ")}: lợi thế hiện tại âm, phong độ gần đây kém hơn lịch sử quá 2 sai số chuẩn, sụt giảm vượt mức tệ nhất trước đó (theo dõi) hoặc chạm 150% mức đó (dừng).` : "Mọi chiến lược đều đang vận hành trong biên độ lịch sử."}</li>
+        <li>Lợi thế Kalman: ước lượng lợi nhuận kỳ vọng mỗi ngày ở thời điểm hiện tại, tự thích nghi khi lợi thế thay đổi (độ nhạy chọn bằng hợp lý cực đại; bằng 0 nghĩa là lợi thế không đổi theo thời gian).</li>
+        <li>${hi.length ? `${hi.map((r) => esc(r.name)).join(", ")} tương quan &gt; 0.5 với phần còn lại: thêm vào gần như không đa dạng hóa.` : "Không chiến lược nào tương quan &gt; 0.5 với phần còn lại."}</li>
+        <li>${dep.length ? `${dep.map((r) => esc(r.name)).join(", ")}: ngày thắng/thua có phụ thuộc nhau, chuỗi thua có thể dài hơn Monte Carlo xáo trộn ngẫu nhiên giả định.` : "Thắng/thua các ngày độc lập nhau (xích Markov), Monte Carlo xáo trộn ngẫu nhiên là hợp lệ."}</li>
+        <li>Độ tin cậy: trên chiến lược khỏe mạnh giả lập (Sharpe ≈ 2), khoảng 7% bị gắn nhầm “theo dõi/dừng”. Đây là tín hiệu để xem lại, không phải lệnh tắt.</li></ul></div>`;
   }
 
   // Portfolio: meaning of each number, the ML view (core/portfolio.py portfolio_ml) and one summary box
@@ -939,6 +974,7 @@ def generate_signals(df: pd.DataFrame) -> np.ndarray:
   // one line per Monte Carlo number: what it means for trading this strategy
   function mcMeaning(d) {
     const r = d.total_return_pct, m = d.max_drawdown_pct, real = d.real || {}, out = [];
+    const r1 = (v) => Number(v).toFixed(1);
     if (r && d.method !== "trade_shuffle") {
       out.push(r.p5 < 0 ? `Kịch bản xấu 5%: kết thúc lỗ ${Math.abs(r.p5).toFixed(1)}%. Cứ 20 lần làm lại thì khoảng 1 lần lỗ cỡ đó.`
         : `Ngay cả kịch bản xấu 5% vẫn lãi ${r.p5.toFixed(1)}%: lợi nhuận không phụ thuộc vào vài lệnh may mắn.`);
@@ -946,12 +982,13 @@ def generate_signals(df: pd.DataFrame) -> np.ndarray:
       else if (real.total_return_pct < r.p5) out.push("Kết quả backtest thấp hơn 95% mô phỏng: thứ tự lệnh thật kém may.");
     }
     if (m) {
-      const r1 = (v) => Number(v).toFixed(1);
       out.push(`Sụt giảm: trung vị ${r1(m.p50)}%, xấu 5% là ${r1(m.p95)}% (backtest ${r1(real.max_drawdown_pct)}%). Khi chạy thật nên chuẩn bị tinh thần và vốn cho mức ${r1(m.p95)}%, không phải mức của backtest.`);
       if (real.max_drawdown_pct < m.p50) out.push("Sụt giảm của backtest nhẹ hơn trung vị: đường thật đã may mắn về thứ tự lệnh.");
     }
     if (d.method === "trade_bootstrap" && d.prob_loss_pct != null) out.push(`P(lỗ) ${d.prob_loss_pct}%: ${d.prob_loss_pct > 20 ? "lãi hiện tại khá mong manh, một bộ lệnh khác có thể ra lỗ." : d.prob_loss_pct < 5 ? "gần như luôn có lãi với bộ lệnh tương tự." : "đa số kịch bản có lãi."}`);
     if (d.risk_of_ruin_pct != null) out.push(`Risk of ruin ${d.risk_of_ruin_pct}%: ${d.risk_of_ruin_pct > 5 ? "quá cao, giảm khối lượng mỗi lệnh." : d.risk_of_ruin_pct > 0 ? "có nhưng thấp." : "không mô phỏng nào chạm ngưỡng cháy bạn đặt."}`);
+    const sr = d.stop_rule;
+    if (sr) out.push(`Ngưỡng dừng khi chạy thật: quy tắc 150% MDD backtest = ${r1(sr.stop_at_pct)}%; ${r1(sr.false_alarm_pct)}% mô phỏng của chính chiến lược này vẫn vượt mức đó. ${sr.advice === "mc_p95" ? `Báo động giả quá nhiều, nên dừng ở ${r1(sr.recommended_stop_pct)}% (p95 Monte Carlo ${r1(sr.mc_p95_pct)}%).` : `Đủ chặt, dùng ${r1(sr.stop_at_pct)}%.`}`);
     if (d.p_value !== undefined) out.push(d.p_value < 0.05 ? "Thị trường ngẫu nhiên hiếm khi cho Sharpe này: tín hiệu có cấu trúc thật." : "Thị trường ngẫu nhiên thường cho Sharpe tương đương: lợi thế đáng ngờ.");
     return out.length ? `<div class="mc-mean"><b>Ý nghĩa</b><ul>${out.map((x) => `<li>${x}</li>`).join("")}</ul></div>` : "";
   }
@@ -1029,7 +1066,7 @@ def generate_signals(df: pd.DataFrame) -> np.ndarray:
   mcBtn.addEventListener("click", runMonteCarlo);
 
 
-  // Prop firm evaluation Monte Carlo (course lesson 10)
+  // Prop firm evaluation Monte Carlo
   const pfBtn = document.getElementById("btn-pf");
   pfBtn.addEventListener("click", async () => {
     const num = (id) => (document.getElementById(id).value === "" ? null : parseFloat(document.getElementById(id).value));
@@ -2218,6 +2255,10 @@ def generate_signals(df: pd.DataFrame) -> np.ndarray:
         daily Sharpe A ${d.sharpe_test.sharpe_1.toFixed(4)}, B ${d.sharpe_test.sharpe_2.toFixed(4)};
         p = ${d.sharpe_test.p_boot.toPrecision(3)} (studentized block bootstrap, block ${d.sharpe_test.block}), HAC p = ${d.sharpe_test.p_hac.toPrecision(3)}.
         ${d.sharpe_test.p_boot < 0.05 ? "The Sharpe ratios differ beyond chance." : "The difference is within what chance produces on these days."}</p>` : ""}
+      ${d.upgrade ? `<div class="mc-mean"><b>Nâng cấp B thay A?</b> ${d.upgrade.pass ? '<span class="check-pass">ĐẠT</span>' : '<span class="check-fail">CHƯA ĐẠT</span>'}
+        (${d.upgrade.common_days} ngày chung, B thắng ${d.upgrade.win_day_pct ?? "–"}% số ngày khác nhau)
+        <ul>${d.upgrade.criteria.map((c) => `<li class="${c.pass ? "check-pass" : "check-fail"}">${esc(c.name)}: ${esc(c.detail)}</li>`).join("")}</ul>
+        <p class="text-muted">Khi chạy song song thật: nếu B tụt sau A quá ${d.upgrade.excess_mdd_pct.toFixed(2)} điểm % (mức tệ nhất trong backtest) thì dừng so sánh. Ý nghĩa: B chỉ đáng thay A khi lợi thế dương, đều và B tự có lãi.</p></div>` : ""}
       <p>Trade P&L A: ${dist(d.a.trade_pnl)}</p>
       <p>Trade P&L B: ${dist(d.b.trade_pnl)}</p>`;
     el.scrollIntoView({ behavior: "smooth", block: "start" });

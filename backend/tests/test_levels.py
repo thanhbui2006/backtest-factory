@@ -1,6 +1,5 @@
 import numpy as np
 import pandas as pd
-import pytest
 
 from backend.app.core import levels as lv
 

@@ -17,7 +17,6 @@ stationary bootstrap (Politis & Romano 1994) and the drawdown closed forms of Ba
   (the quantile of a max over t) is larger, so the bootstrap's max_dd is the number to plan with, the closed form a
   floor and a check of the bootstrap.
 """
-import math
 from typing import Any, Dict, Optional
 
 import numpy as np

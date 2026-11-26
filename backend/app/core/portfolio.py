@@ -151,8 +151,17 @@ def combine(assets: List[Dict[str, Any]], capital: float, weighting: str = "as_b
                     "sum_of_asset_drawdowns": round(sum_dd, 2),
                     "diversification_ratio": round(sum_dd / dd, 2) if dd else None},
         "assets": rows, "correlation": corr, "ml": portfolio_ml(per_daily, [a["name"] for a in assets]),
+        "health": _health(per_daily, [a["name"] for a in assets]),
         "ruined_day": int(days[broke[0]]) if len(broke) else None,  # combined equity <= 0: the account was gone
     }
+
+
+def _health(per_daily, names):
+    try:
+        from backend.app.core.strategy_health import portfolio_health
+        return portfolio_health(per_daily, names)
+    except Exception as e:  # a diagnostic must not break the portfolio
+        return {"error": str(e)}
 
 
 def portfolio_ml(per_daily: np.ndarray, names: List[str]) -> Optional[Dict[str, Any]]:

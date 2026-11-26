@@ -11,7 +11,7 @@
   The random strategies (robustness.random_entries, run through the engine) keep the trade count, sides, holding
   times, exits() levels and costs; only entry times move. p_N = 1 - (1 - p1)^N from R engine runs.
 - execution_mc: re-run the backtest with costs scaled up at random, parameters nudged, and trades skipped at random
-  (StrategyQuant X "retest methods" + "skip trades"). Reported as confidence levels of net profit and drawdown.
+  (execution perturbation: random slippage and skipped trades). Reported as confidence levels of net profit and drawdown.
 - eval_metric: user-written objective from the metrics, parsed with an ast whitelist (never eval).
 - matrix_block / wfm_windows: the Walk-Forward Matrix rule (a 3 x 3 block with >= 7 passing cells, its centre is the
   setting to use) and the window sizes of one cell.

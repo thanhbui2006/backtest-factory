@@ -20,7 +20,6 @@ B) Optimization grid (structure of the search):
    - Linear regression of fitness on standardized parameters and their squares: which parameter drives the result,
      and the curvature (a negative square term = an interior optimum).
    - k-NN smoothing of fitness in standardized parameter space: the best smoothed cell (a plateau) vs the raw best."""
-import math
 from typing import Any, Dict, List, Optional
 
 import numpy as np

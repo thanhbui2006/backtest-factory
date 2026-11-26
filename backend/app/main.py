@@ -692,6 +692,159 @@ class DiscoveryRun(BaseModel):
     vol_est: Literal["ewma", "gk"] = "ewma"
 
 
+class IntradayRun(BaseModel):
+    dataset: str = "market/futures_1m_unadj/NQ_1m_FrontMonth_Unadj_2014-2026_NY.csv"
+    timeframe: Literal["5m", "15m"] = "5m"
+    start: str = "2023-01-01"
+    is_end: str = "2025-12-31"  # after this: lockbox, opened only on request and counted
+    symbol: Literal["MNQ", "MES", "NQ", "ES"] = "MNQ"
+    risk_usd: float = Field(300.0, gt=0, le=10_000)
+    funded_risk_usd: float = Field(150.0, gt=0, le=10_000)
+    eval_plan: str = "topstep_50k"
+    blocks: List[str] = Field(default_factory=list)  # empty = all
+    gates: List[Literal["none", "rth", "high_vol", "low_vol"]] = Field(default_factory=lambda: ["none", "rth", "high_vol"])
+    shortlist: int = Field(15, ge=1, le=30)
+    min_trades: int = Field(100, ge=10)
+    hypothesis: str = ""  # step 1: why the edge exists and what would falsify it (required to run the funnel)
+    oos_end: Optional[str] = None  # sealed period = is_end .. oos_end (None = end of data)
+
+
+INTRADAY_JOBS: Dict[str, Dict[str, Any]] = {}
+
+
+def _intraday_job(job_id: str, req: IntradayRun) -> None:
+    from backend.app.core import intraday_lab as L
+    from backend.app.core.prop_firm import PLANS
+    from backend.app.data.loader import intrabar_paths
+    job = INTRADAY_JOBS[job_id]
+    try:
+        if req.eval_plan not in PLANS:
+            raise ValueError(f"unknown plan {req.eval_plan}")
+        df = load_dataset(req.dataset, req.timeframe, req.start, req.is_end)
+        cands = L.space(blocks=req.blocks or None, gates=tuple(req.gates))
+        job.update(stage="1/2 · 5m", total=len(cands))
+        s1 = L.stage1(df, cands, req.symbol, req.risk_usd, req.min_trades,
+                      progress=lambda k, n: job.update(done=k))
+        ids = L.shortlist(s1, k=req.shortlist)
+        job.update(stage="2/2 · 1m magnifier + prop", done=0, total=len(ids))
+        s2 = L.stage2(df, intrabar_paths(req.dataset, df, req.start, req.is_end), {c["id"]: c for c in cands}, ids,
+                      req.symbol, req.risk_usd, req.eval_plan, req.funded_risk_usd, n_sims=500) if ids else []
+        for r in s2:
+            r["gates_eval"], r["gates_funded"] = L.gates(r, "eval"), L.gates(r, "funded")
+            r["export"] = L.export(next(c for c in cands if c["id"] == r["id"]), req.symbol, req.risk_usd)
+        rows = [{k: r[k] for k in ("id", "label", "block", "family", "gate", "net", "trades", "sharpe", "sharpe_2x",
+                                   "robust_sharpe", "ambiguous_low", "rejected", "beats_noise")} for r in s1["rows"]]
+        job.update(status="done", result={"candidates": len(cands), "survivors": s1["survivors"],
+                                          "families": s1["families"], "n_eff": s1["n_eff"],
+                                          "noise_sharpe": s1["noise_sharpe"], "rows": rows, "stage2": s2,
+                                          "is": [req.start, req.is_end]})
+    except Exception as e:
+        job.update(status="error", error=f"{type(e).__name__}: {e}")
+
+
+@app.post("/api/intraday/run")
+def intraday_run(req: IntradayRun):
+    """Two-stage intraday discovery on the Test engine (docs/dev-redesign-plan.md). Runs in the background."""
+    from backend.app.core import intraday_blocks as IB
+    bad = [b for b in req.blocks if b not in IB.BLOCKS]
+    if bad:
+        raise HTTPException(400, f"unknown blocks {bad}")
+    if len(req.hypothesis.strip()) < 20:
+        raise HTTPException(400, "Bước 1: ghi giả thuyết (vì sao lợi thế tồn tại, điều gì sẽ bác bỏ nó) trước khi chạy")
+    _intraday_log("hypotheses", {"hypothesis": req.hypothesis.strip(), "blocks": req.blocks, "is": [req.start, req.is_end]})
+    job_id = uuid.uuid4().hex[:12]
+    INTRADAY_JOBS[job_id] = {"status": "running", "stage": "loading", "done": 0, "total": 0, "started": time.time()}
+    JOB_POOL.submit(_intraday_job, job_id, req)
+    return {"job_id": job_id}
+
+
+INTRADAY_DIR = os.path.join(DATA_DIR, "workshop")
+
+
+def _intraday_log(name: str, rec: Dict[str, Any]) -> None:
+    os.makedirs(INTRADAY_DIR, exist_ok=True)
+    with open(os.path.join(INTRADAY_DIR, f"intraday_{name}.jsonl"), "a") as f:
+        f.write(json.dumps({"at": time.time(), **rec}, default=str) + "\n")
+
+
+def _cost(req) -> Dict[str, float]:
+    from backend.app.core.intraday_lab import MICROS
+    pv, fee = MICROS[req.symbol]
+    return {"pts": 2 * fee / pv + 2 * 0.25, "usd": 2 * fee + 2 * 0.25 * pv}  # round trip: fees + 1 tick each side
+
+
+@app.post("/api/intraday/edge")
+def intraday_edge(req: IntradayRun):
+    """Step 3: raw edge per hour / weekday / volatility tercile, in-sample only."""
+    from backend.app.core.prop_pipeline import edge_scan
+    return edge_scan(load_dataset(req.dataset, req.timeframe, req.start, req.is_end), _cost(req)["pts"])
+
+
+@app.post("/api/intraday/oos")
+def intraday_oos(req: IntradayRun, candidate_id: int):
+    """Step 6: open the sealed period for one candidate. The first result is frozen; later calls return it and count."""
+    from backend.app.core import intraday_lab as L
+    from backend.app.core.prop_pipeline import oos_check, trade_stats
+    cands = {c["id"]: c for c in L.space(blocks=req.blocks or None, gates=tuple(req.gates))}
+    if candidate_id not in cands:
+        raise HTTPException(404, "no such candidate")
+    c = cands[candidate_id]
+    key = f"{req.dataset}|{req.timeframe}|{req.start}|{req.is_end}|{req.symbol}|{req.risk_usd}|{L.label(c)}"
+    path = os.path.join(INTRADAY_DIR, "intraday_oos.json")
+    led = json.load(open(path)) if os.path.exists(path) else {}
+    if key in led:
+        led[key]["peeks"] += 1
+    else:
+        is_df = load_dataset(req.dataset, req.timeframe, req.start, req.is_end)
+        after = (pd.Timestamp(req.is_end) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")  # ranges are inclusive
+        oos_df = load_dataset(req.dataset, req.timeframe, after, req.oos_end)
+        a = trade_stats(L.run_one(is_df, c, req.symbol, req.risk_usd)["res"]["trades"])
+        b = trade_stats(L.run_one(oos_df, c, req.symbol, req.risk_usd)["res"]["trades"])
+        led[key] = {"label": L.label(c), "is": a, "oos": b, **oos_check(a, b, _cost(req)["usd"]),
+                    "opened_at": time.time(), "peeks": 1}
+    os.makedirs(INTRADAY_DIR, exist_ok=True)
+    json.dump(led, open(path, "w"), default=str)
+    return led[key]
+
+
+class PortfolioReq(IntradayRun):
+    candidate_ids: List[int] = Field(min_length=1, max_length=8)
+    risks: List[float] = Field(default_factory=lambda: [100, 150, 200, 300, 400, 600])
+
+
+@app.post("/api/intraday/portfolio")
+def intraday_portfolio(req: PortfolioReq):
+    """Step 7: correlation of the chosen strategies (in-sample daily P&L) and the prop risk-per-trade sweep."""
+    from backend.app.core import intraday_lab as L
+    from backend.app.core.prop_pipeline import portfolio_risk
+    cands = {c["id"]: c for c in L.space(blocks=req.blocks or None, gates=tuple(req.gates))}
+    if any(i not in cands for i in req.candidate_ids):
+        raise HTTPException(404, "no such candidate")
+    df = load_dataset(req.dataset, req.timeframe, req.start, req.is_end)
+    daily = {L.label(cands[i]): L.run_one(df, cands[i], req.symbol, req.risk_usd)["daily"] for i in req.candidate_ids}
+    return portfolio_risk(daily, req.risk_usd, req.risks, req.eval_plan)
+
+
+@app.get("/api/intraday/job/{job_id}")
+def intraday_job(job_id: str):
+    if job_id not in INTRADAY_JOBS:
+        raise HTTPException(404, "no such job")
+    return INTRADAY_JOBS[job_id]
+
+
+@app.post("/api/intraday/meta")
+def intraday_meta(req: IntradayRun, candidate_id: int):
+    """Triple-barrier meta-label check of one candidate's in-sample trades (purged walk-forward, permutation p)."""
+    from backend.app.core import intraday_lab as L
+    from backend.app.core.meta_label import meta_label
+    cands = {c["id"]: c for c in L.space(blocks=req.blocks or None, gates=tuple(req.gates))}
+    if candidate_id not in cands:
+        raise HTTPException(404, "no such candidate")
+    df = load_dataset(req.dataset, req.timeframe, req.start, req.is_end)
+    tr = [t for t in L.run_one(df, cands[candidate_id], req.symbol, req.risk_usd)["res"]["trades"] if not t["open"]]
+    return meta_label(df, tr)
+
+
 @app.post("/api/discovery/run")
 def discovery_run(req: DiscoveryRun):
     """Every combination of ideas -> ranked, deflated, diversified short list (frozen on first run)."""

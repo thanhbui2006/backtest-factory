@@ -16,20 +16,22 @@
 </header>
 <div class="shell">
   <nav class="rail" id="rail">
-    <small>Quy trình</small>
+    <small>Sản xuất · Futures &amp; Prop</small>
     <a href="#paper" class="on"><i>01</i>Ý tưởng · Paper</a>
-    <a href="#discover"><i>02</i>Khám phá</a>
-    <a href="#ml"><i>03</i>Học máy</a>
+    <a href="#intraday"><i>02</i>Khám phá 2 tầng</a>
+    <a href="#intraday-meta"><i>03</i>Meta-label</a>
     <a href="#workshop"><i>04</i>Tinh chỉnh</a>
-    <a href="#hybrid"><i>05</i>Lai tạo</a>
-    <small>Bằng chứng</small>
-    <a href="#hypo"><i>06</i>Giả thuyết</a>
-    <a href="#levels"><i>07</i>Hạ cấp dữ liệu</a>
-    <small>Công cụ</small>
-    <a href="#run"><i>·</i>Chạy thử</a>
-    <a href="#frontier"><i>·</i>Frontier</a>
-    <a href="#verify-sec"><i>·</i>Kiểm chứng</a>
-    <a href="#library"><i>·</i>Thư viện</a>
+    <a href="#frontier"><i>05</i>Danh mục</a>
+    <a href="#library"><i>06</i>Thư viện → Test</a>
+    <details class="archive"><summary>Kho nghiên cứu &amp; kiểm toán</summary>
+      <a href="#discover"><i>·</i>Khám phá CTA (ngày)</a>
+      <a href="#ml"><i>·</i>Học máy tuần</a>
+      <a href="#hybrid"><i>·</i>Lai tạo</a>
+      <a href="#hypo"><i>·</i>Giả thuyết</a>
+      <a href="#levels"><i>·</i>Hạ cấp dữ liệu</a>
+      <a href="#run"><i>·</i>Chạy thử</a>
+      <a href="#verify-sec"><i>·</i>Kiểm chứng</a>
+    </details>
   </nav>
   <main class="content">
     <section id="paper" class="sec">
@@ -43,6 +45,34 @@
         </aside>
         <div id="pp-main" class="pmain"><div class="card"><p class="empty">Chọn hoặc tải lên một paper.</p></div></div>
       </div>
+    </section>
+
+    <section id="intraday" class="sec">
+      <div class="sec-head"><h2>Khám phá intraday 2 tầng · chạy trên engine của Test</h2><p>Khối vào lệnh × tham số × bộ lọc phiên × hình học thoát lệnh. Mỗi biến thể chạy bằng đúng engine của Test: hợp đồng micro nguyên, định cỡ theo $ rủi ro tại stop ATR, đóng phẳng từ 16:05 ET (luật chặt nhất: Topstep, MFFU đóng trước 16:10) và ở nến cuối của ngày đóng cửa sớm, làm tròn tick, phí theo hợp đồng. Tầng 1 (5m, trong mẫu) loại biến thể ít lệnh, có lãi chỉ nhờ đoán thứ tự đỉnh/đáy trong nến, hoặc lỗ ở phí ×2. Tầng 2 chạy lại danh sách ngắn trên nến 1m (bar magnifier) và mô phỏng quỹ: tỷ lệ đậu Eval, sống sót 60 ngày Funded. Dữ liệu hợp đồng chưa điều chỉnh, mọi phép đo tính bằng điểm và USD.</p></div>
+      <ol class="steps8" id="id-steps">
+        <li data-s="1"><b>1</b>Giả thuyết</li><li data-s="2"><b>2</b>Tách dữ liệu</li><li data-s="3"><b>3</b>Lợi thế thô</li><li data-s="4"><b>4</b>Tham số hóa</li>
+        <li data-s="5"><b>5</b>Trong mẫu + cao nguyên</li><li data-s="6"><b>6</b>Ngoài mẫu 1 lần</li><li data-s="7"><b>7</b>Danh mục + Monte Carlo</li><li data-s="8"><b>8</b>Xuất sang Test</li></ol>
+      <div class="card"><div class="card-head"><h3>Bước 1 · Giả thuyết</h3><span>vì sao lợi thế tồn tại (hành vi, dòng tiền định chế, cấu trúc phiên) và điều gì sẽ bác bỏ nó; được lưu kèm thời điểm trước khi chạy</span></div>
+        <textarea id="id-hypo" rows="3" style="width:100%" placeholder="VD: Quỹ cân danh mục quanh giờ đóng cửa tạo dòng lệnh cùng chiều với xu hướng trong ngày (Gao et al. 2018). Bác bỏ nếu 30 phút cuối không cùng dấu với 30 phút đầu ngoài mẫu."></textarea></div>
+      <form id="id-form" class="card dcform">
+        <div class="field"><span>Khối</span><div id="id-blocks" class="chips"></div></div>
+        <div class="field row">
+          <label>Khung <select id="id-tf"><option>5m</option><option>15m</option></select></label>
+          <label>Mã <select id="id-sym"><option>MNQ</option><option>MES</option></select></label>
+          <label>Bắt đầu <input id="id-start" type="date" value="2023-01-01"></label>
+          <label>Hết trong mẫu <input id="id-isend" type="date" value="2025-12-31"></label>
+          <label>$ rủi ro / lệnh (Eval) <input id="id-risk" type="number" value="300" min="10" step="10" style="width:80px"></label>
+          <label>$ rủi ro Funded <input id="id-frisk" type="number" value="150" min="10" step="10" style="width:80px"></label>
+          <label>Gói quỹ <select id="id-plan"></select></label>
+          <label>Hết ngoài mẫu <input id="id-oosend" type="date" value=""></label></div>
+        <div class="field row"><span class="note">Bước 2: trong mẫu = Bắt đầu → Hết trong mẫu (70–80%). Phần sau được niêm phong; mỗi lần mở được ghi sổ.</span>
+          <button type="button" id="id-edge" class="ghostbtn">Bước 3 · Đo lợi thế thô</button>
+          <button type="submit" class="go">Bước 4–5 · Chạy phễu</button></div>
+      </form>
+      <div id="id-edge-out"></div>
+      <div id="id-out"><div class="card"><p class="empty">Chưa chạy. Toàn bộ không gian khoảng 200 biến thể, mất vài phút (chạy nền, có thanh tiến độ).</p></div></div>
+      <div id="intraday-meta"></div>
+      <div id="id-port"></div>
     </section>
 
     <section id="discover" class="sec">
@@ -190,5 +220,6 @@
   </main>
 </div>
 <script src="/static/js/lab.js"></script>
+<script src="/static/js/intraday.js"></script>
 </body>
 </html>

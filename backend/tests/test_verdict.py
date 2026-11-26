@@ -1,6 +1,5 @@
 import itertools
 
-import pytest
 
 from backend.app.core.verdict import likelihood_word, per100, verdict
 

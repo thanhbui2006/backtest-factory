@@ -6,7 +6,7 @@ import pytest
 
 from backend.app.core import stress as S
 from backend.app.core.strategy_engine import StrategySettings
-from backend.tests.test_strategy_engine import FREE, make_df
+from backend.tests.test_strategy_engine import make_df
 
 
 def _t(pnl, roe=None, side="BUY"):
@@ -189,7 +189,6 @@ def test_harmonic_mean_p():
 
 def test_edge_evidence_deflates_with_trials():
     rng = np.random.default_rng(3)
-    days = np.repeat(np.arange(20200101, 20200101 + 0), 0)
     r = rng.normal(0.001, 0.01, 500)  # daily Sharpe 0.1, about 1.6 annualized
     equity = 1e5 * np.cumprod(1 + r)
     import pandas as pd
@@ -202,3 +201,14 @@ def test_edge_evidence_deflates_with_trials():
                                                                 np.concatenate(([1e5], equity[:-1]))) * 100, abs=0.05)
     both = S.edge_evidence(equity, td, 1e5, 1000, {"p_value": 0.01})
     assert both["p_combined"] == pytest.approx(S.harmonic_mean_p([both["p_dsr"], 0.01]))
+
+
+def test_walk_forward_matrix_refuses_huge_job(monkeypatch):
+    """3,125 combos x 140 windows ran for hours on 5m data: refuse before starting, with the estimate."""
+    from backend.app.core import optimizer as O
+    from backend.app.core.templates import SMA_CROSS
+    monkeypatch.setattr(O, "MAX_MATRIX_BACKTESTS", 10)
+    cfg = O.WalkForwardConfig(min_is_trades=1)
+    with pytest.raises(ValueError, match="backtests"):
+        O.walk_forward_matrix(DS, SMA_CROSS, StrategySettings(), RANGES, cfg, runs_list=(3, 4, 5),
+                              oos_list=(15, 20, 25), workers=1)

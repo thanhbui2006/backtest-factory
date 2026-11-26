@@ -76,7 +76,6 @@ def test_nan_benchmark_close_does_not_kill_analytics():
 
 def test_submission_checks_positive_total_without_positive_year():
     from backend.app.core.metrics import submission_checks
-    import inspect
     m = {"net_profit": 0.01, "sharpe_ratio": 0.5, "fitness": 0.1, "total_trades": 40, "profit_factor": 1.2,
          "max_drawdown_pct": 5.0, "avg_trade_threshold_pass": None, "lookahead": None}
     submission_checks(m, [{"year": 2023, "net_profit": 0.0}, {"year": 2024, "net_profit": 0.0}], [])
@@ -93,8 +92,7 @@ def test_report_partial_payloads_do_not_crash():
 
 
 def test_api_validation_and_strategy_errors():
-    from fastapi.testclient import TestClient
-    from backend.app.main import app, PropFirmRequest, PortfolioRequest
+    from backend.app.main import PropFirmRequest, PortfolioRequest
     import pydantic
     with pytest.raises(pydantic.ValidationError):
         PropFirmRequest(filename="x.csv", strategy_code="", contracts=[-1.0])

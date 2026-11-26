@@ -75,7 +75,7 @@ def generate_signals(df: pd.DataFrame, lookback=24, entry_pct=1.0) -> np.ndarray
     return state.ffill().fillna(0.0).to_numpy()
 '''
 
-VOL_ZSCORE = '''# Volatility-Normalized Z-Score (course: Extra 3, Walk Forward Optimization)
+VOL_ZSCORE = '''# Volatility-Normalized Z-Score (walk-forward optimization example)
 # z = (close - EMA(mean_length)) / (close * realized_vol(vol_length) * sqrt(mean_length))
 # signal_mode 1 = continuation (buy z >= entry_z), 0 = fade (buy z <= -entry_z).
 # Exit when |z| <= exit_z, z beyond stop_z against the trade, or after max_holding_bars.
@@ -116,7 +116,7 @@ def generate_signals(df: pd.DataFrame, mean_length=32, vol_length=32, entry_z=1.
 
 TEMPLATES = [
     {"id": "sma_cross", "name": "SMA Crossover (Fast vs Slow)", "code": SMA_CROSS},
-    {"id": "vol_zscore", "name": "Volatility Z-Score (course WFO strategy)", "code": VOL_ZSCORE},
+    {"id": "vol_zscore", "name": "Volatility Z-Score (WFO example)", "code": VOL_ZSCORE},
     {"id": "rsi_reversion", "name": "RSI Mean Reversion", "code": RSI_REVERSION},
     {"id": "bollinger_bands", "name": "Bollinger Bands Mean-Reversion", "code": BOLLINGER},
     {"id": "momentum_roc", "name": "Momentum / Rate of Change", "code": MOMENTUM},

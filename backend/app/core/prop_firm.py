@@ -1,8 +1,8 @@
-"""Prop-firm evaluation Monte Carlo (course lesson 10 / Live 003).
+"""Prop-firm evaluation Monte Carlo.
 
 Whole trading days are bootstrapped from the backtest, keeping each day's trade sequence and
 intraday excursions (trade MAE), then run through the evaluation rules. Defaults are the Apex
-50K end-of-day account used in the course: +3,000 target, 2,000 EOD trailing drawdown, 1,000
+50K end-of-day account: +3,000 target, 2,000 EOD trailing drawdown, 1,000
 daily loss limit.
 """
 import math
@@ -134,19 +134,128 @@ def day_block_paths(daily: np.ndarray, sims: int, length: int, seed: int) -> np.
     return (np.take_along_axis(starts, seg, axis=1) + (pos - seg)) % t
 
 
+try:
+    from numba import njit
+except ImportError:  # pragma: no cover
+    njit = None
+
+_KIND = {"eod": 0, "intraday": 1, "static": 2}
+
+
+def _sim_core(order, off, pnl, mae, mfe, act, start, max_dd, target, dll, has_dll, dll_fails, lock, has_lock,
+              cons, has_cons, min_days, max_days, kind):
+    """simulate_account on flat arrays, same operations in the same order. Returns (code, days, balance):
+    code 0 fail, 1 pass, 2 timeout, 3 open."""
+    balance = start
+    threshold = start - max_dd
+    peak = balance
+    tgt = start + target
+    best_day = 0.0
+    traded = 0
+    nd = min(len(order), max_days)
+    for n in range(nd):
+        d = order[n]
+        day_pnl = 0.0
+        traded += act[d]
+        for k in range(off[d], off[d + 1]):
+            p, m, u = pnl[k], min(mae[k], 0.0), max(mfe[k], 0.0)
+            if kind == 1:
+                if balance + u > peak:
+                    peak = balance + u
+                t = peak - max_dd
+                if has_lock and lock < t:
+                    t = lock
+                if t > threshold:
+                    threshold = t
+            hit = has_dll and day_pnl + m <= -dll
+            if hit:
+                v = -dll - day_pnl
+                if m > v:
+                    v = m
+                p = v
+                m = v
+            if balance + m <= threshold:
+                return 0, n + 1, balance + m
+            if hit and dll_fails:
+                return 0, n + 1, balance + p
+            balance += p
+            day_pnl += p
+            if kind == 1:
+                if balance > peak:
+                    peak = balance
+                t = peak - max_dd
+                if has_lock and lock < t:
+                    t = lock
+                if t > threshold:
+                    threshold = t
+            if balance <= threshold:
+                return 0, n + 1, balance
+            profit = balance - start
+            bd = best_day if best_day > day_pnl else day_pnl
+            if balance >= tgt and traded >= min_days and ((not has_cons) or bd <= cons / 100.0 * profit):
+                return 1, n + 1, balance
+            if hit:
+                break
+        if day_pnl > best_day:
+            best_day = day_pnl
+        if kind == 0:
+            if balance > peak:
+                peak = balance
+            t = peak - max_dd
+            if has_lock and lock < t:
+                t = lock
+            if t > threshold:
+                threshold = t
+    if len(order) >= max_days:
+        return 2, max_days, balance
+    return 3, len(order), balance
+
+
+if njit is not None:
+    _sim_core = njit(cache=True)(_sim_core)
+
+
+def _flat(days: List[Day], size: float):
+    off = np.zeros(len(days) + 1, dtype=np.int64)
+    off[1:] = np.cumsum([len(d) for d in days])
+    a = np.array([st[:2] + ((st[2],) if len(st) > 2 else (max(st[0], 0.0),)) for d in days for st in d] or [(0, 0, 0)],
+                 dtype=float) * size
+    act = np.array([int(any(st[0] != 0 or st[1] != 0 for st in d)) for d in days], dtype=np.int64)
+    return off, a[:, 0].copy(), a[:, 1].copy(), a[:, 2].copy(), act
+
+
+def _sim_fast(flat, path, r: "PropRules"):
+    off, p, m, u, act = flat
+    code, n, bal = _sim_core(np.asarray(path, dtype=np.int64), off, p, m, u, act, float(r.start_balance),
+                             float(r.max_drawdown), float(r.profit_target), float(r.daily_loss_limit or 0.0),
+                             r.daily_loss_limit is not None, bool(r.dll_fails),
+                             float(r.start_balance + (r.trail_stop_offset or 0.0)), r.trail_stop_offset is not None,
+                             float(r.consistency_pct or 0.0), r.consistency_pct is not None, int(r.min_days),
+                             int(r.max_days), _KIND[r.drawdown_type])
+    return {"result": ("fail", "pass", "timeout", "open")[code], "days": int(n), "balance": float(bal)}
+
+
+
+def compress_days(days: List[Day]) -> List[Day]:
+    """Drop steps with no P&L and no excursion (flat bars). They change no balance, peak or threshold and cannot
+    pass the account, so simulate_account gives the same result; a 1m day shrinks from ~1,380 steps to the bars
+    actually in a position."""
+    return [[st for st in day if any(v != 0 for v in st)] for day in days]
+
+
 def prop_firm_monte_carlo(days: List[Day], rules: PropRules, contracts: Sequence[float] = (1.0,),
                           n_sims: int = 1000, seed: int = 42) -> Dict[str, Any]:
     """days: per-contract daily paths from days_from_equity. Each size multiplies them
     (0.1 = one micro when the backtest traded minis). Flat sessions stay in, so time-to-pass is realistic."""
     if not days:
         raise ValueError("No sessions to simulate")
-    pool = days
+    pool = compress_days(days)
     daily = np.array([sum(st[0] for st in day) for day in days])
     picks = day_block_paths(daily, n_sims, rules.max_days, seed)
     rows = []
     for size in contracts:
-        scaled = [[tuple(x * size for x in st) for st in day] for day in pool]
-        outcomes = [simulate_account([scaled[i] for i in path], rules) for path in picks]
+        flat = _flat(pool, size)
+        outcomes = [_sim_fast(flat, path, rules) for path in picks]
         results = np.array([o["result"] for o in outcomes])
         pass_days = [o["days"] for o in outcomes if o["result"] == "pass"]
         rows.append({

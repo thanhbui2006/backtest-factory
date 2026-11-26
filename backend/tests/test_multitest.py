@@ -1,6 +1,5 @@
 """Holm (1979), Benjamini-Hochberg (1995), Benjamini-Yekutieli (2001) adjusted p-values; Romano-Wolf (2005) StepM;
 Ledoit-Wolf (2008) Sharpe difference test."""
-import math
 
 import numpy as np
 import pytest

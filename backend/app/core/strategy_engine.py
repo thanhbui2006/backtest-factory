@@ -31,7 +31,7 @@ def wilder_atr(h: np.ndarray, l: np.ndarray, c: np.ndarray, n: int) -> np.ndarra
 @dataclass
 class StrategySettings:
     initial_capital: float = 10000.0
-    order_size_type: str = "percent_of_equity"  # percent_of_equity | cash | fixed
+    order_size_type: str = "percent_of_equity"  # percent_of_equity | cash | fixed | risk_usd (order_size = $ lost at the stop)
     order_size: float = 100.0  # % of equity, cash amount, or units — per entry
     pyramiding: int = 1  # max stacked entries in one direction
     commission_type: str = "percent"  # percent | cash_per_order | cash_per_contract
@@ -57,6 +57,7 @@ class StrategySettings:
     skip_event_days: str = ""  # comma-separated event ids: no trading at all on those New York trade dates  # comma-separated event ids from the events file; empty = all high-impact events
     whole_contracts: bool = False
     max_volume_pct: float = 0.0  # entries take at most this % of the average volume of the previous 20 bars (0 = off)
+    flat_window: str = ""  # "HH:MM-HH:MM" New York time: no entries inside, open positions closed at its first bar
     ignore_code_exits: bool = False  # stop/target sweep: the swept Properties levels replace exits() from the code  # futures: round % / cash sizing down to whole contracts, skip if < 1
 
     def to_dict(self) -> Dict[str, Any]:
@@ -154,17 +155,43 @@ class StrategyEngine:
             return v * qty
         return qty * price * self.s.point_value * v / 100.0
 
+    def _stop_points(self, i: int) -> float:
+        """Stop distance in points known when an entry at bar i is ordered (points, or x ATR of the last completed bar)."""
+        ex = self.exits or {}
+        basis = ex.get("basis", "points") if ex else self.s.stop_basis
+        v = (ex.get("long_stop") or ex.get("short_stop") or 0.0) if ex else self.s.stop_loss_pct
+        if basis == "atr":
+            k = i if (self.s.process_orders_on_close and not self.fills_mode) else i - 1
+            atr = self.atr[k] if k >= 0 else float("nan")
+            return v * atr if np.isfinite(atr) else float("nan")
+        return v
+
+    def _risk_qty(self, i: int) -> float:
+        """Contracts = floor(risk / ((stop + exit slippage) x point value + round-turn fee)): every term is in points
+        or $, so a back-adjustment shift of the prices changes nothing."""
+        stop = self._stop_points(i)
+        if not np.isfinite(stop) or stop <= 0:
+            return 0.0
+        tick = self.s.tick_size
+        slip = self.s.slippage_value * tick if self.s.slippage_type == "ticks" else tick
+        fee = 2 * self.s.commission_value if self.s.commission_type == "cash_per_contract" else 0.0
+        return float(np.floor(self.s.order_size / ((stop + slip) * self.s.point_value + fee) + 1e-9))
+
     def _check_price_rules(self) -> None:
         """Prices <= 0 happen in back-adjusted series. Differences stay right, so fixed contracts with costs and stops
         in points or ATR are valid; anything computed as a share of the price would be silently wrong."""
+        s, ex = self.s, self.exits or {}
+        if s.order_size_type == "risk_usd":
+            basis = ex.get("basis", "points") if ex else s.stop_basis
+            if basis not in ("points", "atr") or not ((ex.get("long_stop") or ex.get("short_stop")) if ex else s.stop_loss_pct):
+                raise ValueError("Order size in $ risk needs a stop in points or ATR")
         if min(self.o.min(), self.l.min(), self.c.min()) > 0:
             return
-        s, ex = self.s, self.exits or {}
         if ex:
             pct_stops = ex.get("basis") == "price"
         else:
             pct_stops = s.stop_basis == "price" and bool(s.stop_loss_pct or s.take_profit_pct)
-        if (s.order_size_type != "fixed" or s.commission_type == "percent" or s.slippage_type == "percent"
+        if (s.order_size_type not in ("fixed", "risk_usd") or s.commission_type == "percent" or s.slippage_type == "percent"
                 or s.trailing_stop_pct or pct_stops):
             raise ValueError("This data has prices <= 0 (a back-adjusted series), so rules based on a % of the price are "
                              "invalid. Use fixed contracts, commission per contract or order, slippage in ticks, and "
@@ -253,6 +280,12 @@ class StrategyEngine:
             self.day_skip = [d in days for d in df["trade_day"].tolist()]
             # a skipped day blocks entries like a blackout and also flattens (see the loop)
             self.blackout = [a or b for a, b in zip(self.blackout or [False] * n, self.day_skip)]
+        self.force_flat = None
+        if self.s.flat_window.strip():
+            from backend.app.core.session_calendar import in_window, last_bar_of_session
+            self.force_flat = (in_window(df["timestamp"], self.s.flat_window)
+                               | last_bar_of_session(df["timestamp"])).tolist()
+            self.blackout = [a or b for a, b in zip(self.blackout or [False] * n, self.force_flat)]
         self.news_blocked = 0  # entries refused because the bar is inside a news blackout
         tgt = target.tolist()  # plain ints: much cheaper to index than numpy scalars
         c_list, h_list, l_list = self.c.tolist(), self.h.tolist(), self.l.tolist()
@@ -281,8 +314,9 @@ class StrategyEngine:
                     continue
                 ff_from = i + 1
             if self.blackout and self.blackout[i] and self.lots and (
-                    self.s.news_flatten or (self.day_skip and self.day_skip[i])):
-                reason = "Event day" if self.day_skip and self.day_skip[i] else "News"
+                    self.s.news_flatten or (self.day_skip and self.day_skip[i]) or (self.force_flat and self.force_flat[i])):
+                reason = ("Session flat" if self.force_flat and self.force_flat[i] else
+                          "Event day" if self.day_skip and self.day_skip[i] else "News")
                 self._close_lots(i, len(self.lots), self.o[i], reason, market=True)  # flat at the bar's open
             if by_bar is not None:  # explicit fills from the strategy: execute exactly those, in order
                 for pos, price, reason in by_bar.get(i, ()):
@@ -557,14 +591,14 @@ class StrategyEngine:
             fill = price + side * self._slip(price, i, count * max(est, 0.0))
         else:
             fill = price + side * self._slip(price, i)
-        if fill <= 0 and self.s.order_size_type != "fixed":  # sizing divides by the price
+        if fill <= 0 and self.s.order_size_type not in ("fixed", "risk_usd"):  # sizing divides by the price
             return 0
         opened = 0
         for _ in range(count):
             equity = self.realized + self._unrealized(price)
             if equity <= 0:
                 return opened  # account wiped out: reported as ruined_at, not as a sizing skip
-            qty = self._unit_qty(equity, fill * self.s.point_value)
+            qty = self._risk_qty(i) if self.s.order_size_type == "risk_usd" else self._unit_qty(equity, fill * self.s.point_value)
             if self.capacity is not None and qty > 0:
                 if self._cap_bar != i:
                     self._cap_bar, self._cap_used = i, 0.0

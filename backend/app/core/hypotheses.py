@@ -1,6 +1,6 @@
 """Pre-registered hypothesis tests (docs/preregistration-2026-11-19.md). Statistics only; no tuning happens here."""
 import math
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 import numpy as np
 import pandas as pd

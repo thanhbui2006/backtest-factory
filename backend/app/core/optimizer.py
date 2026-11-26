@@ -1,6 +1,6 @@
 """Parameter optimization and Walk-Forward Optimization (WFO).
 
-Workflow follows the course lesson "Extra 3 - Walk Forward Optimization":
+Walk-forward optimization workflow:
 1. Optimize the strategy's parameters on an in-sample (IS) window with a fitness function.
 2. Trade the best combination unchanged on the following out-of-sample (OOS) window.
 3. Slide (rolling) or extend (anchored) the IS window by one OOS step and repeat.
@@ -41,6 +41,7 @@ def check_fitness(fitness: str, grid: bool = False) -> None:
     elif fitness not in FITNESS or fitness == "custom":
         raise ValueError(f"fitness must be one of {FITNESS[:-1]} or custom:<formula>")
 MAX_COMBINATIONS = 20000
+MAX_MATRIX_BACKTESTS = 40000  # combos x in-sample windows over the whole matrix; 437k took hours on 5m data
 SHOWN_ROWS = 300
 SURFACE_METRICS = ("net_profit", "sharpe_ratio", "profit_factor", "max_drawdown_pct", "total_trades", "win_rate_pct")
 SIGNAL_CACHE = 8
@@ -49,7 +50,7 @@ PBO_TRIALS = 2000  # combinations whose daily P&L feeds PBO / effective-trials (
 
 @dataclass
 class RobustnessCriteria:
-    """Pass/fail hurdles from the course; None disables a check."""
+    """Pass/fail hurdles; None disables a check."""
     min_avg_oos_net_profit: Optional[float] = 0.0
     min_avg_oos_profit_factor: Optional[float] = 1.1
     min_profitable_runs_pct: Optional[float] = 60.0
@@ -512,7 +513,7 @@ def _wf_runs(pool, combos, windows, cfg: WalkForwardConfig, capital: float, cach
 def walk_forward_matrix(dataset, code: str, settings: StrategySettings, ranges, cfg: WalkForwardConfig,
                         runs_list=(4, 6, 8, 10), oos_list=(10, 15, 20, 25, 30),
                         workers: Optional[int] = None) -> Dict[str, Any]:
-    """Walk-Forward Matrix (Pardo 2008; StrategyQuant X): one rolling walk-forward per (number of OOS runs, OOS %)
+    """Walk-Forward Matrix (Pardo 2008): one rolling walk-forward per (number of OOS runs, OOS %)
     over the same span. A cell passes when every robustness criterion passes. Robust = some 3 x 3 block of
     neighbouring cells has >= 7 passes; the block's centre is the setting to re-optimize with (not the best cell,
     which would overfit the walk-forward settings themselves)."""
@@ -523,6 +524,16 @@ def walk_forward_matrix(dataset, code: str, settings: StrategySettings, ranges, 
     combos = build_grid(ranges, fn.parameters)
     df = load_dataset(*dataset)
     total_days = (df["dt"].iloc[-1] - df["dt"].iloc[0]).total_seconds() / 86400
+    n_windows = 0
+    for n_runs in runs_list:
+        for pct in oos_list:
+            is_d, oos_d = wfm_windows(total_days, n_runs, pct)
+            n_windows += len(make_windows(df["dt"], WalkForwardConfig(is_days=is_d, oos_days=oos_d, anchored=False)))
+    work = len(combos) * n_windows
+    if work > MAX_MATRIX_BACKTESTS:
+        raise ValueError(f"Walk-forward matrix needs {work:,} backtests ({len(combos):,} combinations x {n_windows} "
+                         f"in-sample windows), above the limit of {MAX_MATRIX_BACKTESTS:,}. Widen the parameter steps "
+                         f"(aim for <= {MAX_MATRIX_BACKTESTS // max(n_windows, 1):,} combinations) or use fewer rows/columns.")
     cells, cache = [], {}
     passed = np.zeros((len(runs_list), len(oos_list)), dtype=bool)
     with _pool(dataset, code, settings.to_dict(), workers) as pool:
