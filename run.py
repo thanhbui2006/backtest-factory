@@ -16,7 +16,7 @@ def main():
     print(f"Backtest Factory: http://localhost:{port}")
     # Only the code folders are watched: the data and reference folders are gigabytes of files.
     uvicorn.run("backend.app.main:app", host="127.0.0.1", port=port, reload=True,
-                reload_dirs=["backend", "atas_orderflow"])
+                reload_dirs=["backend"])
 
 
 if __name__ == "__main__":

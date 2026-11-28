@@ -39,7 +39,6 @@ backend/app/core/   engine, metrics, statistics, optimizer, Monte Carlo, Dev lab
 backend/app/main.py FastAPI routes
 backend/tests/      test suite
 frontend/           Test app (index.html) and Dev lab (lab.html)
-atas_orderflow/     order-flow views (footprint, profile, delta)
 docs/               Dev lab guide and audit notes
 ```
 

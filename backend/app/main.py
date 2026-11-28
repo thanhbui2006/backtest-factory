@@ -1587,11 +1587,13 @@ def get_job(job_id: str):
     return fast_json({**job, "elapsed_s": round(end - job["started_at"], 1)})
 
 
-# ---------- Order flow (atas_orderflow/: footprint, profile, big trades, delta) ----------
+# ---------- Order flow: optional local module, not part of this repository ----------
 import sys
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../atas_orderflow")))
-from orderflow_api import router as orderflow_router  # noqa: E402
-app.include_router(orderflow_router)
+_OF = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../atas_orderflow"))
+if os.path.isdir(_OF):
+    sys.path.insert(0, _OF)
+    from orderflow_api import router as orderflow_router  # noqa: E402
+    app.include_router(orderflow_router)
 
 from backend.app.gacha import router as gacha_router  # noqa: E402  strategy gacha: /gacha
 app.include_router(gacha_router)
